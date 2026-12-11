@@ -8,10 +8,18 @@ import 'theme.dart';
 enum Stage { radicals, guided, test, phrases, done }
 
 class SessionPage extends StatefulWidget {
-  const SessionPage({super.key, required this.state, required this.chars});
+  const SessionPage({
+    super.key,
+    required this.state,
+    required this.chars,
+    this.startAtPhrases = false,
+  });
 
   final AppState state;
   final List<Hanzi> chars;
+
+  /// Только для тестов: сразу открыть этап фраз.
+  final bool startAtPhrases;
 
   @override
   State<SessionPage> createState() => _SessionPageState();
@@ -35,14 +43,18 @@ class _SessionPageState extends State<SessionPage> {
   bool roundSummary = false;
   int totalRounds = 0;
 
-  // Фразы
+  // Фразы: иероглифы пишутся от руки по одному, по порядку.
   List<PhraseTask> phrases = [];
   int pi = 0;
-  List<int> built = []; // индексы плиток из bank
-  bool? phraseOk;
-  int phraseTries = 0;
+  int pc = 0; // какой по счёту иероглиф фразы пишем сейчас
+  final List<String> written = [];
+  bool bankShown = false; // подсказка 1: набор возможных иероглифов
+  bool charHint = false; // подсказка 2: текущий иероглиф
+  bool phraseHinted = false;
+  bool phraseDone = false;
+  bool phraseGaveUp = false;
+  int phraseMistakes = 0;
   int phraseSolved = 0;
-  bool phraseRevealed = false;
 
   String? message;
   bool messageOk = false;
@@ -50,6 +62,16 @@ class _SessionPageState extends State<SessionPage> {
 
   List<Hanzi> get chars => widget.chars;
   AppState get st => widget.state;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.startAtPhrases) {
+      final list = st.pickPhrases(count: 5);
+      phrases = list;
+      stage = list.isEmpty ? Stage.done : Stage.phrases;
+    }
+  }
 
   void _toGuided() => setState(() {
         stage = Stage.guided;
@@ -117,17 +139,27 @@ class _SessionPageState extends State<SessionPage> {
     boardKey.currentState?.playDemo();
   }
 
+  void _resetPhrase() {
+    pc = 0;
+    written.clear();
+    bankShown = false;
+    charHint = false;
+    phraseHinted = false;
+    phraseDone = false;
+    phraseGaveUp = false;
+    phraseMistakes = 0;
+    message = null;
+    boardKey = GlobalKey();
+  }
+
   void _toPhrases() {
     final list = st.pickPhrases(count: 5);
     setState(() {
       totalRounds = round;
       phrases = list;
       pi = 0;
-      built = [];
-      phraseOk = null;
-      phraseTries = 0;
       phraseSolved = 0;
-      phraseRevealed = false;
+      _resetPhrase();
       stage = list.isEmpty ? Stage.done : Stage.phrases;
     });
     if (list.isEmpty) st.finishSession();
@@ -144,10 +176,7 @@ class _SessionPageState extends State<SessionPage> {
     } else {
       setState(() {
         pi++;
-        built = [];
-        phraseOk = null;
-        phraseTries = 0;
-        phraseRevealed = false;
+        _resetPhrase();
       });
     }
   }
@@ -160,7 +189,7 @@ class _SessionPageState extends State<SessionPage> {
       Stage.test => roundSummary
           ? 'Итоги круга $round'
           : 'Круг $round  ·  ${ti + 1} / ${chars.length}',
-      Stage.phrases => 'Составьте фразу  ${pi + 1} / ${phrases.length}',
+      Stage.phrases => 'Фраза  ${pi + 1} / ${phrases.length}',
       Stage.done => 'Готово',
     };
     return PopScope(
@@ -541,91 +570,57 @@ class _SessionPageState extends State<SessionPage> {
 
   // ---------------------------------------------------------------- фразы
 
-  void _tapBank(int i) {
-    if (phraseOk == true || phraseRevealed) return;
+  PhraseTask get _task => phrases[pi];
+
+  void _phraseHint() {
     setState(() {
-      if (built.contains(i)) {
-        built.remove(i);
+      phraseHinted = true;
+      if (!bankShown) {
+        bankShown = true;
       } else {
-        built.add(i);
+        charHint = true;
+        message = 'Подсказка: контур иероглифа и следующая черта';
+        messageOk = false;
       }
-      phraseOk = null;
     });
+    if (charHint) boardKey.currentState?.playDemo();
   }
 
-  void _checkPhrase() {
-    final t = phrases[pi];
-    final answer = built.map((i) => t.bank[i]).join('|');
-    final right = t.sentence.tokens.join('|');
+  void _phraseCharDone() {
+    final ch = _task.sentence.chars[pc];
     setState(() {
-      phraseTries++;
-      if (answer == right) {
-        phraseOk = true;
-        if (phraseTries == 1) phraseSolved++;
-        HapticFeedback.selectionClick();
+      written.add(ch);
+      if (written.length >= _task.sentence.chars.length) {
+        phraseDone = true;
+        if (!phraseHinted && phraseMistakes == 0) phraseSolved++;
+        message = null;
       } else {
-        phraseOk = false;
-        HapticFeedback.lightImpact();
+        pc++;
+        charHint = false;
+        message = null;
+        boardKey = GlobalKey();
       }
     });
+    HapticFeedback.selectionClick();
   }
 
-  void _reveal() {
-    final t = phrases[pi];
-    // расставляем плитки в правильном порядке
-    final used = <int>{};
-    final order = <int>[];
-    for (final tok in t.sentence.tokens) {
-      for (var i = 0; i < t.bank.length; i++) {
-        if (!used.contains(i) && t.bank[i] == tok) {
-          used.add(i);
-          order.add(i);
-          break;
-        }
-      }
-    }
+  void _giveUpPhrase() {
     setState(() {
-      built = order;
-      phraseRevealed = true;
-      phraseOk = true;
+      phraseGaveUp = true;
+      phraseDone = true;
+      phraseHinted = true;
+      message = null;
     });
   }
 
-  Widget _tile(String text, {required VoidCallback? onTap, bool used = false, Color? color}) {
-    final w = st.byHanzi[text];
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: used ? Colors.transparent : Ik.card,
-          border: Border.all(
-              color: used ? Ik.line : (color ?? Ik.ink), width: 1.2),
-          borderRadius: BorderRadius.circular(3),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(text,
-                style: TextStyle(
-                    fontSize: 26,
-                    height: 1.15,
-                    color: used ? Colors.transparent : (color ?? Ik.ink))),
-            if (w != null)
-              Text(w.pinyin,
-                  style: kPinyin.copyWith(
-                      fontSize: 10.5,
-                      color: used ? Colors.transparent : Ik.soft)),
-          ],
-        ),
-      ),
-    );
+  String get _phraseHintLabel {
+    if (!bankShown) return 'Подсказка';
+    if (!charHint) return 'Подсказка: этот иероглиф';
+    return 'Подсказка использована';
   }
 
   Widget _phrase() {
-    final t = phrases[pi];
-    final ok = phraseOk == true;
-    final bad = phraseOk == false;
+    final t = _task;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Center(
@@ -634,97 +629,77 @@ class _SessionPageState extends State<SessionPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Rule('Переведите на китайский'),
+              const Rule('Напишите по-китайски'),
               const SizedBox(height: 10),
               Text(t.sentence.ru,
                   style: const TextStyle(fontSize: 22, height: 1.3)),
-              const SizedBox(height: 18),
-              const Rule('Ваша фраза'),
-              const SizedBox(height: 8),
-              Container(
-                constraints: const BoxConstraints(minHeight: 86),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: ok
-                      ? Ik.moss.withValues(alpha: 0.09)
-                      : bad
-                          ? Ik.seal.withValues(alpha: 0.07)
-                          : Ik.card,
-                  border: Border.all(
-                      color: ok ? Ik.moss : (bad ? Ik.seal : Ik.line),
-                      width: 1.3),
+              const SizedBox(height: 16),
+              if (written.isNotEmpty || phraseDone) _writtenLine(t),
+              if (!phraseDone) ...[
+                if (bankShown) _bank(t),
+                const SizedBox(height: 4),
+                WritingBoard(
+                  key: boardKey,
+                  hanzi: st.chars[t.sentence.chars[pc]]!,
+                  ghost: charHint,
+                  guide: charHint,
+                  onStroke: () => setState(() => message = null),
+                  onMistake: (r) => setState(() {
+                    message = r;
+                    messageOk = false;
+                    phraseMistakes++;
+                    HapticFeedback.lightImpact();
+                  }),
+                  onComplete: _phraseCharDone,
                 ),
-                child: built.isEmpty
-                    ? const Text('Нажимайте на слова ниже по порядку',
-                        style: TextStyle(color: Ik.soft))
-                    : Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final i in built)
-                            _tile(t.bank[i],
-                                color: ok ? Ik.moss : (bad ? Ik.seal : null),
-                                onTap: () => _tapBank(i)),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: 18),
-              const Rule('Слова'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (var i = 0; i < t.bank.length; i++)
-                    _tile(t.bank[i],
-                        used: built.contains(i),
-                        onTap: built.contains(i) ? null : () => _tapBank(i)),
-                ],
-              ),
-              const SizedBox(height: 14),
-              if (t.unknown.isNotEmpty)
-                Text(
-                  'Новое слово не из вашего списка: ${t.unknown.map((u) {
-                    final w = st.byHanzi[u];
-                    return w == null ? u : '$u (${w.pinyin} — ${w.gloss})';
-                  }).join('; ')}',
-                  style: const TextStyle(fontSize: 12.5, color: Ik.soft),
-                ),
-              const SizedBox(height: 4),
-              if (ok) ...[
-                _answerBreakdown(t),
-                const SizedBox(height: 12),
-              ],
-              if (bad)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 10),
-                  child: Text('Порядок слов не совпал. Попробуйте ещё раз.',
+                SizedBox(
+                  height: 40,
+                  child: Center(
+                    child: Text(
+                      message ?? 'Пишите иероглифы фразы по порядку, по одному',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
-                          color: Ik.seal, fontWeight: FontWeight.bold)),
+                        color: message == null ? Ik.soft : Ik.seal,
+                        fontWeight:
+                            message == null ? FontWeight.normal : FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 ),
-              if (ok)
-                FilledButton(
-                  onPressed: _nextPhrase,
-                  child: Text(pi + 1 >= phrases.length ? 'Завершить' : 'Дальше'),
-                )
-              else
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: phraseTries >= 1 ? _reveal : _skipPhrase,
-                        child: Text(phraseTries >= 1 ? 'Показать ответ' : 'Пропустить'),
+                        onPressed: charHint ? null : _phraseHint,
+                        child: Text(_phraseHintLabel,
+                            textAlign: TextAlign.center),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: FilledButton(
-                        onPressed: built.isEmpty ? null : _checkPhrase,
-                        child: const Text('Проверить'),
+                      child: OutlinedButton(
+                        onPressed: charHint ? _giveUpPhrase : null,
+                        child: const Text('Показать ответ'),
                       ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 6),
+                Text(
+                  'Знаков в фразе не показываем. Сначала подсказка открывает '
+                  'набор иероглифов, повторная — текущий иероглиф.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: Ik.soft),
+                ),
+              ] else ...[
+                const SizedBox(height: 14),
+                _answerBreakdown(t),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: _nextPhrase,
+                  child: Text(pi + 1 >= phrases.length ? 'Завершить' : 'Дальше'),
+                ),
+              ],
             ],
           ),
         ),
@@ -732,35 +707,101 @@ class _SessionPageState extends State<SessionPage> {
     );
   }
 
-  void _skipPhrase() => _nextPhrase();
+  Widget _writtenLine(PhraseTask t) {
+    final chars = phraseGaveUp ? t.sentence.chars : written;
+    final ok = phraseDone && !phraseGaveUp;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: ok ? Ik.moss.withValues(alpha: 0.09) : Ik.card,
+        border: Border.all(color: ok ? Ik.moss : Ik.line, width: 1.3),
+      ),
+      child: Wrap(
+        spacing: 2,
+        children: [
+          for (final c in chars)
+            Text(c,
+                style: TextStyle(
+                    fontSize: 34,
+                    height: 1.25,
+                    color: ok ? Ik.moss : Ik.ink)),
+        ],
+      ),
+    );
+  }
+
+  /// Подсказка 1: возможные иероглифы (фразы и лишние), порядок перемешан.
+  Widget _bank(PhraseTask t) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Ik.paperDeep.withValues(alpha: 0.5),
+        border: Border.all(color: Ik.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Возможные иероглифы (есть лишние, порядок не тот)',
+              style: TextStyle(fontSize: 12, color: Ik.soft)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final c in t.bank)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Ik.card,
+                    border: Border.all(color: Ik.ink, width: 1),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(c, style: const TextStyle(fontSize: 26, height: 1.15)),
+                      Text(st.chars[c]?.pinyin.first ?? '',
+                          style: kPinyin.copyWith(fontSize: 10.5, color: Ik.soft)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _answerBreakdown(PhraseTask t) {
-    final fresh = st.selected;
+    final uniq = t.sentence.chars.toSet();
     return Container(
       padding: const EdgeInsets.all(12),
       color: Ik.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(phraseGaveUp ? 'Ответ' : 'Верно',
+              style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: phraseGaveUp ? Ik.seal : Ik.moss)),
+          const SizedBox(height: 4),
           Text(t.sentence.zh, style: const TextStyle(fontSize: 22, height: 1.3)),
           const SizedBox(height: 8),
-          for (final tok in t.sentence.tokens.toSet())
-            if (st.byHanzi[tok] != null)
+          for (final c in uniq)
+            if (st.chars[c] != null)
               Padding(
-                padding: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.only(top: 3),
                 child: Text.rich(TextSpan(children: [
+                  TextSpan(text: c, style: const TextStyle(fontSize: 18)),
                   TextSpan(
-                      text: tok,
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: fresh.contains(st.byHanzi[tok]!.id)
-                              ? FontWeight.bold
-                              : FontWeight.normal)),
-                  TextSpan(
-                      text: '  ${st.byHanzi[tok]!.pinyin}',
+                      text: '  ${st.chars[c]!.pinyinText}',
                       style: kPinyin.copyWith(color: Ik.seal, fontSize: 13)),
                   TextSpan(
-                      text: '  ${st.byHanzi[tok]!.gloss}',
+                      text: '  ${st.charGloss(st.chars[c]!)}',
                       style: const TextStyle(fontSize: 13, color: Ik.soft)),
                 ])),
               ),
@@ -787,7 +828,7 @@ class _SessionPageState extends State<SessionPage> {
           Text(
             'Иероглифов написано без подсказок: ${chars.length}. '
             'Кругов: $totalRounds.'
-            '${phrases.isEmpty ? '\nПодходящих фраз для этих слов не нашлось.' : '\nФраз собрано с первой попытки: $phraseSolved из ${phrases.length}.'}\n'
+            '${phrases.isEmpty ? '\nФраз только из ваших иероглифов («учу» и «знаю») не нашлось. Отметьте больше слов как «знаю» или «учу», тогда появятся фразы.' : '\nФраз написано без подсказок и ошибок: $phraseSolved из ${phrases.length}.'}\n'
             'Слова добавлены в список «знаю» — они будут встречаться во фразах как повторение.',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 15.5, height: 1.4),

@@ -180,23 +180,27 @@ Path parseSvgPath(String d) {
   return path;
 }
 
-/// Предложение из Tatoeba, разбитое на слова HSK.
+/// Предложение из Tatoeba: китайский текст, перевод и список иероглифов
+/// (без знаков препинания) в порядке написания.
 class Sentence {
-  Sentence(this.zh, this.tokens, this.ru);
+  Sentence(this.zh, this.ru) : chars = _hanOnly(zh);
   final String zh;
-  final List<String> tokens;
   final String ru;
+  final List<String> chars;
+
+  static List<String> _hanOnly(String s) => [
+        for (final r in s.runes)
+          if (r >= 0x4E00 && r <= 0x9FFF) String.fromCharCode(r)
+      ];
 }
 
 class PhraseTask {
-  PhraseTask(this.sentence, this.bank, this.unknown);
+  PhraseTask(this.sentence, this.bank);
   final Sentence sentence;
 
-  /// Плитки для сборки (слова фразы + лишние), уже перемешаны.
+  /// Набор иероглифов для подсказки: иероглифы фразы и несколько лишних,
+  /// перемешано. Порядок фразы по нему не угадать.
   final List<String> bank;
-
-  /// Слова фразы, которых нет среди выбранных/известных.
-  final Set<String> unknown;
 }
 
 class AppState extends ChangeNotifier {
@@ -244,8 +248,7 @@ class AppState extends ChangeNotifier {
         as List;
     s.sentences = sj.map((e) {
       final m = e as Map<String, dynamic>;
-      return Sentence(m['z'] as String,
-          (m['t'] as List).map((x) => x.toString()).toList(), m['r'] as String);
+      return Sentence(m['z'] as String, m['r'] as String);
     }).toList();
     s.selected
         .addAll((prefs.getStringList('selected') ?? []).map(int.parse));
@@ -365,64 +368,105 @@ class AppState extends ChangeNotifier {
     return out;
   }
 
-  /// Подбор фраз: сначала те, где все слова выбраны или уже известны,
-  /// и есть хотя бы одно новое слово; затем более мягкие варианты.
-  List<PhraseTask> pickPhrases({int count = 5}) {
-    final sel = selectedWords.map((w) => w.hanzi).toSet();
-    final kn = knownWords.map((w) => w.hanzi).toSet();
-    final pool = {...sel, ...kn};
-    final rnd = math.Random();
-    final scored = <(int, Sentence, Set<String>)>[];
-    for (final st in sentences) {
-      final unknown = st.tokens.where((t) => !pool.contains(t)).toSet();
-      final nNew = st.tokens.where(sel.contains).length;
-      final nOld = st.tokens.where((t) => kn.contains(t) && !sel.contains(t)).length;
-      if (nNew == 0 && nOld == 0) continue;
-      int tier;
-      if (unknown.isEmpty && nNew > 0) {
-        tier = 0;
-      } else if (unknown.isEmpty) {
-        tier = 2;
-      } else if (unknown.length <= 1 && nNew > 0) {
-        tier = 1;
-      } else if (unknown.length <= 1) {
-        tier = 3;
-      } else {
-        continue;
-      }
-      // чем больше известных/новых слов, тем лучше; чуть случайности
-      final score = tier * 1000 - (nNew * 20 + nOld * 8) * 1 + rnd.nextInt(60);
-      scored.add((score, st, unknown));
-    }
-    scored.sort((a, b) => a.$1.compareTo(b.$1));
-    final out = <PhraseTask>[];
-    final usedNew = <String>{};
-    // сначала разные новые слова, потом остальное
-    final rest = <(int, Sentence, Set<String>)>[];
-    for (final e in scored) {
-      final fresh = e.$2.tokens.where(sel.contains).where((t) => !usedNew.contains(t));
-      if (out.length < count && (fresh.isNotEmpty || sel.isEmpty)) {
-        usedNew.addAll(e.$2.tokens.where(sel.contains));
-        out.add(_task(e.$2, e.$3, pool, rnd));
-      } else {
-        rest.add(e);
+  /// Все иероглифы, которые пользователь учит или уже знает.
+  Set<String> get poolChars {
+    final out = <String>{};
+    for (final w in words) {
+      if (selected.contains(w.id) || known.contains(w.id)) {
+        for (final r in w.hanzi.runes) {
+          final c = String.fromCharCode(r);
+          if (chars.containsKey(c)) out.add(c);
+        }
       }
     }
-    for (final e in rest) {
-      if (out.length >= count) break;
-      out.add(_task(e.$2, e.$3, pool, rnd));
-    }
-    out.shuffle(rnd);
     return out;
   }
 
-  PhraseTask _task(Sentence st, Set<String> unknown, Set<String> pool,
-      math.Random rnd) {
-    final bank = [...st.tokens];
-    final cand = pool.where((w) => !st.tokens.contains(w)).toList()..shuffle(rnd);
-    final extra = bank.length <= 3 ? 2 : 3;
-    bank.addAll(cand.take(extra));
-    bank.shuffle(rnd);
-    return PhraseTask(st, bank, unknown);
+  static const int maxPhraseChars = 10;
+
+  /// Подбор фраз. Строгое правило: в фразе могут быть только иероглифы из слов
+  /// «учу» и «знаю». Сначала берутся фразы, которые покрывают новые иероглифы,
+  /// затем остальные с новыми, и только потом повторение из известных.
+  List<PhraseTask> pickPhrases({int count = 5, math.Random? random}) {
+    final rnd = random ?? math.Random();
+    final pool = poolChars;
+    if (pool.isEmpty) return [];
+    final fresh = practiceChars().map((h) => h.ch).toSet();
+
+    final ok = <Sentence>[];
+    for (final st in sentences) {
+      final n = st.chars.length;
+      if (n < 2 || n > maxPhraseChars) continue;
+      if (st.chars.every(pool.contains)) ok.add(st);
+    }
+    if (ok.isEmpty) return [];
+
+    final picked = <Sentence>[];
+    final covered = <String>{};
+    final left = [...ok]..shuffle(rnd);
+
+    // 1. Жадно покрываем новые иероглифы.
+    while (picked.length < count && fresh.isNotEmpty) {
+      Sentence? best;
+      var bestScore = 0.0;
+      for (final st in left) {
+        final gain = st.chars.toSet().where((c) => fresh.contains(c) && !covered.contains(c)).length;
+        if (gain == 0) continue;
+        final score = gain * 10.0 - st.chars.length * 0.8 + rnd.nextDouble() * 3;
+        if (score > bestScore) {
+          bestScore = score;
+          best = st;
+        }
+      }
+      if (best == null) break;
+      picked.add(best);
+      left.remove(best);
+      covered.addAll(best.chars.where(fresh.contains));
+    }
+
+    // 2. Ещё фразы с новыми иероглифами, затем повторение известных.
+    if (picked.length < count) {
+      final withFresh = left.where((s) => s.chars.any(fresh.contains)).toList()
+        ..sort((a, b) => a.chars.length.compareTo(b.chars.length));
+      for (final st in withFresh.take(count - picked.length)) {
+        picked.add(st);
+        left.remove(st);
+      }
+    }
+    if (picked.length < count) {
+      final rest = left.where((s) => !s.chars.any(fresh.contains)).toList();
+      // для повторения берём короткие и разнообразные
+      rest.sort((a, b) => (a.chars.length + rnd.nextInt(4))
+          .compareTo(b.chars.length + rnd.nextInt(4)));
+      picked.addAll(rest.take(count - picked.length));
+    }
+
+    picked.shuffle(rnd);
+    return [for (final st in picked) _task(st, pool, rnd)];
+  }
+
+  PhraseTask _task(Sentence st, Set<String> pool, math.Random rnd) {
+    final own = st.chars.toSet().toList();
+    final extra = pool.where((c) => !own.contains(c)).toList()..shuffle(rnd);
+    final bank = [...own, ...extra.take(own.length <= 3 ? 3 : 4)]..shuffle(rnd);
+    return PhraseTask(st, bank);
+  }
+
+  /// Перевод иероглифа: собственный, иначе из слова «учу»/«знаю», иначе английский.
+  String charGloss(Hanzi h) {
+    if (h.ru.isNotEmpty) return h.ru.join('; ');
+    Word? whole;
+    Word? part;
+    for (final w in words) {
+      if (!selected.contains(w.id) && !known.contains(w.id)) continue;
+      if (w.hanzi == h.ch) {
+        whole = w;
+        break;
+      }
+      if (part == null && w.hanzi.contains(h.ch)) part = w;
+    }
+    if (whole != null) return whole.gloss;
+    if (part != null) return 'в слове ${part.hanzi}: ${part.gloss}';
+    return h.en;
   }
 }
