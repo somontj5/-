@@ -43,10 +43,11 @@ ThemeData buildTheme() {
       elevation: 0,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
-          fontFamily: Ik.serif,
-          fontSize: 20,
-          fontWeight: FontWeight.bold,
-          color: Ik.ink),
+        fontFamily: Ik.serif,
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+        color: Ik.ink,
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -56,8 +57,11 @@ ThemeData buildTheme() {
         disabledForegroundColor: Ik.soft,
         shape: shape,
         padding: pad,
-        textStyle:
-            const TextStyle(fontFamily: Ik.serif, fontWeight: FontWeight.bold, fontSize: 16),
+        textStyle: const TextStyle(
+          fontFamily: Ik.serif,
+          fontWeight: FontWeight.bold,
+          fontSize: 16,
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -73,14 +77,15 @@ ThemeData buildTheme() {
       style: TextButton.styleFrom(
         foregroundColor: Ik.seal,
         shape: shape,
-        textStyle:
-            const TextStyle(fontFamily: Ik.serif, fontWeight: FontWeight.bold),
+        textStyle: const TextStyle(
+          fontFamily: Ik.serif,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Ik.ink,
-      contentTextStyle:
-          const TextStyle(fontFamily: Ik.serif, color: Ik.paper),
+      contentTextStyle: const TextStyle(fontFamily: Ik.serif, color: Ik.paper),
       shape: shape,
       behavior: SnackBarBehavior.floating,
     ),
@@ -106,7 +111,12 @@ const TextStyle kPinyin = TextStyle(fontFamily: 'Roboto');
 
 /// Квадратная красная печать с иероглифом или знаком.
 class Seal extends StatelessWidget {
-  const Seal({super.key, required this.text, this.size = 44, this.filled = true});
+  const Seal({
+    super.key,
+    required this.text,
+    this.size = 44,
+    this.filled = true,
+  });
   final String text;
   final double size;
   final bool filled;
@@ -141,12 +151,19 @@ class Rule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(children: [
-      Text(label.toUpperCase(),
+    return Row(
+      children: [
+        Text(
+          label.toUpperCase(),
           style: const TextStyle(
-              fontSize: 11, letterSpacing: 1.4, color: Ik.soft)),
-      const SizedBox(width: 10),
-      const Expanded(child: Divider(height: 1, color: Ik.line)),
-    ]);
+            fontSize: 11,
+            letterSpacing: 1.4,
+            color: Ik.soft,
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Expanded(child: Divider(height: 1, color: Ik.line)),
+      ],
+    );
   }
 }

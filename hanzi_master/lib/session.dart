@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'board.dart';
 import 'data.dart';
+import 'detail.dart';
 import 'theme.dart';
 
 enum Stage { radicals, guided, test, phrases, done }
@@ -29,6 +30,12 @@ class _SessionPageState extends State<SessionPage> {
   Stage stage = Stage.radicals;
   late final Map<String, String> gloss = widget.state.glossFor(widget.chars);
 
+  /// Единицы обучения — слова целиком (电影 — одно слово, а не 电 и 影).
+  late final List<Word> words = widget.state.practiceWords();
+
+  /// Какой по счёту иероглиф текущего слова пишем.
+  int wc = 0;
+
   // Обучение с подсказками
   int gi = 0;
   bool gDone = false;
@@ -39,7 +46,7 @@ class _SessionPageState extends State<SessionPage> {
   bool tHinted = false;
   bool tDone = false;
   int roundMistakes = 0;
-  final List<Hanzi> failed = [];
+  final List<Word> failed = [];
   bool roundSummary = false;
   int totalRounds = 0;
 
@@ -74,19 +81,21 @@ class _SessionPageState extends State<SessionPage> {
   }
 
   void _toGuided() => setState(() {
-        stage = Stage.guided;
-        gi = 0;
-        gDone = false;
-        message = null;
-        boardKey = GlobalKey();
-      });
+    stage = Stage.guided;
+    gi = 0;
+    wc = 0;
+    gDone = false;
+    message = null;
+    boardKey = GlobalKey();
+  });
 
   void _nextGuided() {
-    if (gi + 1 >= chars.length) {
+    if (gi + 1 >= words.length) {
       _startRound(1);
     } else {
       setState(() {
         gi++;
+        wc = 0;
         gDone = false;
         message = null;
         boardKey = GlobalKey();
@@ -95,24 +104,26 @@ class _SessionPageState extends State<SessionPage> {
   }
 
   void _startRound(int r) => setState(() {
-        stage = Stage.test;
-        round = r;
-        ti = 0;
-        tHinted = false;
-        tDone = false;
-        roundMistakes = 0;
-        failed.clear();
-        roundSummary = false;
-        message = null;
-        boardKey = GlobalKey();
-      });
+    stage = Stage.test;
+    round = r;
+    ti = 0;
+    wc = 0;
+    tHinted = false;
+    tDone = false;
+    roundMistakes = 0;
+    failed.clear();
+    roundSummary = false;
+    message = null;
+    boardKey = GlobalKey();
+  });
 
   void _nextTest() {
-    if (ti + 1 >= chars.length) {
+    if (ti + 1 >= words.length) {
       setState(() => roundSummary = true);
     } else {
       setState(() {
         ti++;
+        wc = 0;
         tHinted = false;
         tDone = false;
         message = null;
@@ -122,18 +133,19 @@ class _SessionPageState extends State<SessionPage> {
   }
 
   void _skip() {
-    final h = chars[ti];
+    final h = words[ti];
     if (!failed.contains(h)) failed.add(h);
     HapticFeedback.mediumImpact();
     _nextTest();
   }
 
   void _hint() {
-    final h = chars[ti];
+    final h = words[ti];
     if (!failed.contains(h)) failed.add(h);
     setState(() {
       tHinted = true;
-      message = 'С подсказкой круг не засчитается — иероглиф вернётся в новом круге';
+      message =
+          'С подсказкой круг не засчитается — иероглиф вернётся в новом круге';
       messageOk = false;
     });
     boardKey.currentState?.playDemo();
@@ -185,10 +197,11 @@ class _SessionPageState extends State<SessionPage> {
   Widget build(BuildContext context) {
     final title = switch (stage) {
       Stage.radicals => 'Разбор по ключам',
-      Stage.guided => 'С подсказками  ${gi + 1} / ${chars.length}',
-      Stage.test => roundSummary
-          ? 'Итоги круга $round'
-          : 'Круг $round  ·  ${ti + 1} / ${chars.length}',
+      Stage.guided => 'С подсказками  ${gi + 1} / ${words.length}',
+      Stage.test =>
+        roundSummary
+            ? 'Итоги круга $round'
+            : 'Круг $round  ·  ${ti + 1} / ${words.length}',
       Stage.phrases => 'Фраза  ${pi + 1} / ${phrases.length}',
       Stage.done => 'Готово',
     };
@@ -203,11 +216,13 @@ class _SessionPageState extends State<SessionPage> {
             content: const Text('Прогресс этого занятия не сохранится.'),
             actions: [
               TextButton(
-                  onPressed: () => Navigator.pop(c, false),
-                  child: const Text('Остаться')),
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Остаться'),
+              ),
               TextButton(
-                  onPressed: () => Navigator.pop(c, true),
-                  child: const Text('Выйти')),
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('Выйти'),
+              ),
             ],
           ),
         );
@@ -217,15 +232,16 @@ class _SessionPageState extends State<SessionPage> {
         appBar: AppBar(
           title: Text(title),
           bottom: const PreferredSize(
-              preferredSize: Size.fromHeight(1),
-              child: Divider(height: 1, color: Ik.ink)),
+            preferredSize: Size.fromHeight(1),
+            child: Divider(height: 1, color: Ik.ink),
+          ),
         ),
         body: SafeArea(
           child: switch (stage) {
             Stage.radicals => _radicals(),
-            Stage.guided => _writing(chars[gi], guided: true),
+            Stage.guided => _writing(words[gi], guided: true),
             Stage.test =>
-              roundSummary ? _summary() : _writing(chars[ti], guided: false),
+              roundSummary ? _summary() : _writing(words[ti], guided: false),
             Stage.phrases => _phrase(),
             Stage.done => _finished(),
           },
@@ -249,7 +265,8 @@ class _SessionPageState extends State<SessionPage> {
           child: Text(
             'Ключ — смысловая часть иероглифа. Знание ключей помогает угадывать '
             'значение и запоминать написание.\n'
-            'Иероглифов: ${chars.length}, ключей: ${keys.length}.',
+            'Слов: ${words.length}, иероглифов: ${chars.length}, ключей: ${keys.length}.\n'
+            'Нажмите на иероглиф — откроется слово с полным описанием и примерами.',
             style: const TextStyle(color: Ik.soft, height: 1.35),
           ),
         ),
@@ -271,47 +288,70 @@ class _SessionPageState extends State<SessionPage> {
                         Seal(text: r, size: 46),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(st.radicals[r] ?? r,
-                              style: const TextStyle(
-                                  fontSize: 17, fontWeight: FontWeight.bold)),
+                          child: Text(
+                            st.radicals[r] ?? r,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     for (final h in list)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 58, top: 4),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: 44,
-                              child: Text(h.ch,
-                                  style: const TextStyle(fontSize: 28, height: 1.1)),
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(h.pinyinText,
-                                      style: kPinyin.copyWith(
-                                          color: Ik.seal,
-                                          fontWeight: FontWeight.w600)),
-                                  Text(gloss[h.ch] ?? '',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 14)),
-                                  if (h.components.length > 1)
-                                    Text('состав: ${h.components.join(' + ')}',
-                                        style: const TextStyle(
-                                            fontSize: 12, color: Ik.soft)),
-                                ],
+                      InkWell(
+                        onTap: () => _openChar(h),
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 58, top: 4),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 44,
+                                child: Text(
+                                  h.ch,
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    height: 1.1,
+                                  ),
+                                ),
                               ),
-                            ),
-                            Text('${h.strokeCount} черт',
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      h.pinyinText,
+                                      style: kPinyin.copyWith(
+                                        color: Ik.seal,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      gloss[h.ch] ?? '',
+                                      style: const TextStyle(fontSize: 14),
+                                    ),
+                                    if (h.components.length > 1)
+                                      Text(
+                                        'состав: ${h.components.join(' + ')}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Ik.soft,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                '${h.strokeCount} черт',
                                 style: const TextStyle(
-                                    fontSize: 11.5, color: Ik.soft)),
-                          ],
+                                  fontSize: 11.5,
+                                  color: Ik.soft,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                   ],
@@ -340,38 +380,74 @@ class _SessionPageState extends State<SessionPage> {
 
   // ---------------------------------------------------------------- письмо
 
-  Widget _info(Hanzi h, {required bool showChar}) {
+  void _openChar(Hanzi h) {
+    Word? w;
+    for (final x in words) {
+      if (x.hanzi.contains(h.ch)) {
+        w = x;
+        break;
+      }
+    }
+    w ??= st.byHanzi[h.ch];
+    if (w != null) showWordSheet(context, st, w);
+  }
+
+  /// Ячейки слова: уже написанные иероглифы видны, остальные скрыты —
+  /// пока не нажата подсказка. Перевод относится ко всему слову.
+  Widget _info(Word w, {required bool reveal, required bool done}) {
+    final cs = w.hanzi.runes.map(String.fromCharCode).toList();
+    final size = cs.length <= 2 ? 50.0 : 38.0;
     return Container(
-      padding: const EdgeInsets.fromLTRB(2, 8, 2, 10),
+      padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 64,
-            child: showChar
-                ? Text(h.ch,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 50, height: 1))
-                : const Seal(text: '?', size: 52, filled: false),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              for (var i = 0; i < cs.length; i++)
+                _slot(
+                  cs[i],
+                  size,
+                  shown: done || i < wc || reveal,
+                  current: !done && i == wc,
+                  written: done || i < wc,
+                ),
+            ],
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(h.pinyinText,
+            child: InkWell(
+              onTap: () =>
+                  showWordSheet(context, st, w, hideHanzi: !(reveal || done)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    w.pinyin,
                     style: kPinyin.copyWith(
-                        fontSize: 21,
-                        color: Ik.seal,
-                        fontWeight: FontWeight.bold)),
-                Text(gloss[h.ch] ?? '',
+                      fontSize: 20,
+                      color: Ik.seal,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    w.gloss,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15)),
-                Text(
-                  'ключ ${h.radical} · ${h.strokeCount} черт',
-                  style: const TextStyle(fontSize: 12, color: Ik.soft),
-                ),
-              ],
+                    style: const TextStyle(fontSize: 15, height: 1.25),
+                  ),
+                  const Text(
+                    'Подробнее ›',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Ik.seal,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -379,9 +455,66 @@ class _SessionPageState extends State<SessionPage> {
     );
   }
 
-  Widget _writing(Hanzi h, {required bool guided}) {
+  Widget _slot(
+    String ch,
+    double size, {
+    required bool shown,
+    required bool current,
+    required bool written,
+  }) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: written ? Ik.card : Colors.transparent,
+        border: Border.all(
+          color: current ? Ik.seal : (written ? Ik.moss : Ik.line),
+          width: current ? 2 : 1.4,
+        ),
+        borderRadius: BorderRadius.circular(2),
+      ),
+      child: shown
+          ? Text(
+              ch,
+              style: TextStyle(
+                fontSize: size * 0.68,
+                height: 1.05,
+                color: written ? Ik.ink : Ik.soft.withValues(alpha: 0.55),
+              ),
+            )
+          : Text(
+              '?',
+              style: TextStyle(fontSize: size * 0.5, color: Ik.soft),
+            ),
+    );
+  }
+
+  void _charWritten(Word w, {required bool guided}) {
+    final n = w.hanzi.runes.length;
+    setState(() {
+      wc++;
+      message = null;
+      if (wc >= n) {
+        if (guided) {
+          gDone = true;
+        } else {
+          tDone = true;
+        }
+        message = 'Верно';
+        messageOk = true;
+      } else {
+        boardKey = GlobalKey();
+      }
+    });
+    if (wc < n) HapticFeedback.selectionClick();
+  }
+
+  Widget _writing(Word w, {required bool guided}) {
     final done = guided ? gDone : tDone;
     final showGuide = guided || tHinted;
+    final cs = w.hanzi.runes.map(String.fromCharCode).toList();
+    final h = st.chars[cs[done ? cs.length - 1 : wc]]!;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
       child: Center(
@@ -390,7 +523,7 @@ class _SessionPageState extends State<SessionPage> {
           child: Column(
             children: [
               const SizedBox(height: 6),
-              _info(h, showChar: guided || tHinted || done),
+              _info(w, reveal: showGuide, done: done),
               WritingBoard(
                 key: boardKey,
                 hanzi: h,
@@ -403,17 +536,7 @@ class _SessionPageState extends State<SessionPage> {
                   if (!guided) roundMistakes++;
                   HapticFeedback.lightImpact();
                 }),
-                onComplete: () {
-                  setState(() {
-                    if (guided) {
-                      gDone = true;
-                    } else {
-                      tDone = true;
-                    }
-                    message = 'Верно';
-                    messageOk = true;
-                  });
-                },
+                onComplete: () => _charWritten(w, guided: guided),
               ),
               SizedBox(
                 height: 40,
@@ -422,14 +545,18 @@ class _SessionPageState extends State<SessionPage> {
                     message ??
                         (guided
                             ? 'Ведите черту от зелёной точки по стрелке'
-                            : 'Напишите иероглиф по памяти'),
+                            : (cs.length > 1
+                                  ? 'Пишите иероглифы слова по очереди: '
+                                        '${wc + 1} из ${cs.length}'
+                                  : 'Напишите иероглиф по памяти')),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: message == null
                           ? Ik.soft
                           : (messageOk ? Ik.moss : Ik.seal),
-                      fontWeight:
-                          message == null ? FontWeight.normal : FontWeight.bold,
+                      fontWeight: message == null
+                          ? FontWeight.normal
+                          : FontWeight.bold,
                     ),
                   ),
                 ),
@@ -456,6 +583,7 @@ class _SessionPageState extends State<SessionPage> {
           child: OutlinedButton(
             onPressed: () => setState(() {
               gDone = false;
+              wc = 0;
               message = null;
               boardKey = GlobalKey();
             }),
@@ -466,7 +594,7 @@ class _SessionPageState extends State<SessionPage> {
         Expanded(
           child: FilledButton(
             onPressed: done ? _nextGuided : null,
-            child: Text(gi + 1 >= chars.length ? 'К проверке' : 'Далее'),
+            child: Text(gi + 1 >= words.length ? 'К проверке' : 'Далее'),
           ),
         ),
       ],
@@ -479,7 +607,7 @@ class _SessionPageState extends State<SessionPage> {
         width: double.infinity,
         child: FilledButton(
           onPressed: _nextTest,
-          child: Text(ti + 1 >= chars.length ? 'Завершить круг' : 'Далее'),
+          child: Text(ti + 1 >= words.length ? 'Завершить круг' : 'Далее'),
         ),
       );
     }
@@ -512,20 +640,24 @@ class _SessionPageState extends State<SessionPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 10),
-          Center(child: Seal(text: ok ? '成' : '再', size: 76, filled: ok)),
+          Center(
+            child: Seal(text: ok ? '成' : '再', size: 76, filled: ok),
+          ),
           const SizedBox(height: 16),
           Text(
             ok
                 ? 'Круг пройден чисто: все иероглифы написаны без пропусков и подсказок.'
                 : 'Круг не засчитан. Нужно написать все иероглифы подряд, '
-                    'без пропусков и подсказок. Начнём круг заново.',
+                      'без пропусков и подсказок. Начнём круг заново.',
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 17, height: 1.35),
           ),
           const SizedBox(height: 8),
-          Text('Неверных черт за круг: $roundMistakes',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Ik.soft)),
+          Text(
+            'Неверных черт за круг: $roundMistakes',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Ik.soft),
+          ),
           const SizedBox(height: 14),
           if (!ok) ...[
             const Rule('Пропущены или с подсказкой'),
@@ -536,21 +668,35 @@ class _SessionPageState extends State<SessionPage> {
                   spacing: 10,
                   runSpacing: 10,
                   children: [
-                    for (final h in failed)
-                      Container(
-                        width: 64,
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Ik.card,
-                          border: Border.all(color: Ik.line),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(h.ch, style: const TextStyle(fontSize: 32)),
-                            Text(h.pinyin.first,
+                    for (final w in failed)
+                      InkWell(
+                        onTap: () => showWordSheet(context, st, w),
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 64),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 6,
+                            horizontal: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Ik.card,
+                            border: Border.all(color: Ik.line),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                w.hanzi,
+                                style: const TextStyle(fontSize: 30),
+                              ),
+                              Text(
+                                w.pinyin,
                                 style: kPinyin.copyWith(
-                                    fontSize: 12, color: Ik.seal)),
-                          ],
+                                  fontSize: 12,
+                                  color: Ik.seal,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                   ],
@@ -631,8 +777,10 @@ class _SessionPageState extends State<SessionPage> {
             children: [
               const Rule('Напишите по-китайски'),
               const SizedBox(height: 10),
-              Text(t.sentence.ru,
-                  style: const TextStyle(fontSize: 22, height: 1.3)),
+              Text(
+                t.sentence.ru,
+                style: const TextStyle(fontSize: 22, height: 1.3),
+              ),
               const SizedBox(height: 16),
               if (written.isNotEmpty || phraseDone) _writtenLine(t),
               if (!phraseDone) ...[
@@ -660,8 +808,9 @@ class _SessionPageState extends State<SessionPage> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: message == null ? Ik.soft : Ik.seal,
-                        fontWeight:
-                            message == null ? FontWeight.normal : FontWeight.bold,
+                        fontWeight: message == null
+                            ? FontWeight.normal
+                            : FontWeight.bold,
                       ),
                     ),
                   ),
@@ -671,8 +820,10 @@ class _SessionPageState extends State<SessionPage> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: charHint ? null : _phraseHint,
-                        child: Text(_phraseHintLabel,
-                            textAlign: TextAlign.center),
+                        child: Text(
+                          _phraseHintLabel,
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -697,7 +848,9 @@ class _SessionPageState extends State<SessionPage> {
                 const SizedBox(height: 14),
                 FilledButton(
                   onPressed: _nextPhrase,
-                  child: Text(pi + 1 >= phrases.length ? 'Завершить' : 'Дальше'),
+                  child: Text(
+                    pi + 1 >= phrases.length ? 'Завершить' : 'Дальше',
+                  ),
                 ),
               ],
             ],
@@ -722,11 +875,14 @@ class _SessionPageState extends State<SessionPage> {
         spacing: 2,
         children: [
           for (final c in chars)
-            Text(c,
-                style: TextStyle(
-                    fontSize: 34,
-                    height: 1.25,
-                    color: ok ? Ik.moss : Ik.ink)),
+            Text(
+              c,
+              style: TextStyle(
+                fontSize: 34,
+                height: 1.25,
+                color: ok ? Ik.moss : Ik.ink,
+              ),
+            ),
         ],
       ),
     );
@@ -745,8 +901,10 @@ class _SessionPageState extends State<SessionPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Возможные иероглифы (есть лишние, порядок не тот)',
-              style: TextStyle(fontSize: 12, color: Ik.soft)),
+          const Text(
+            'Возможные иероглифы (есть лишние, порядок не тот)',
+            style: TextStyle(fontSize: 12, color: Ik.soft),
+          ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
@@ -754,8 +912,10 @@ class _SessionPageState extends State<SessionPage> {
             children: [
               for (final c in t.bank)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Ik.card,
                     border: Border.all(color: Ik.ink, width: 1),
@@ -763,9 +923,14 @@ class _SessionPageState extends State<SessionPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(c, style: const TextStyle(fontSize: 26, height: 1.15)),
-                      Text(st.chars[c]?.pinyin.first ?? '',
-                          style: kPinyin.copyWith(fontSize: 10.5, color: Ik.soft)),
+                      Text(
+                        c,
+                        style: const TextStyle(fontSize: 26, height: 1.15),
+                      ),
+                      Text(
+                        st.chars[c]?.pinyin.first ?? '',
+                        style: kPinyin.copyWith(fontSize: 10.5, color: Ik.soft),
+                      ),
                     ],
                   ),
                 ),
@@ -784,26 +949,38 @@ class _SessionPageState extends State<SessionPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(phraseGaveUp ? 'Ответ' : 'Верно',
-              style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: phraseGaveUp ? Ik.seal : Ik.moss)),
+          Text(
+            phraseGaveUp ? 'Ответ' : 'Верно',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: phraseGaveUp ? Ik.seal : Ik.moss,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(t.sentence.zh, style: const TextStyle(fontSize: 22, height: 1.3)),
+          Text(
+            t.sentence.zh,
+            style: const TextStyle(fontSize: 22, height: 1.3),
+          ),
           const SizedBox(height: 8),
           for (final c in uniq)
             if (st.chars[c] != null)
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Text.rich(TextSpan(children: [
-                  TextSpan(text: c, style: const TextStyle(fontSize: 18)),
+                child: Text.rich(
                   TextSpan(
-                      text: '  ${st.chars[c]!.pinyinText}',
-                      style: kPinyin.copyWith(color: Ik.seal, fontSize: 13)),
-                  TextSpan(
-                      text: '  ${st.charGloss(st.chars[c]!)}',
-                      style: const TextStyle(fontSize: 13, color: Ik.soft)),
-                ])),
+                    children: [
+                      TextSpan(text: c, style: const TextStyle(fontSize: 18)),
+                      TextSpan(
+                        text: '  ${st.chars[c]!.pinyinText}',
+                        style: kPinyin.copyWith(color: Ik.seal, fontSize: 13),
+                      ),
+                      TextSpan(
+                        text: '  ${st.charGloss(st.chars[c]!)}',
+                        style: const TextStyle(fontSize: 13, color: Ik.soft),
+                      ),
+                    ],
+                  ),
+                ),
               ),
         ],
       ),
@@ -821,12 +998,14 @@ class _SessionPageState extends State<SessionPage> {
         children: [
           const Center(child: Seal(text: '完', size: 84)),
           const SizedBox(height: 18),
-          const Text('Занятие окончено',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+          const Text(
+            'Занятие окончено',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 10),
           Text(
-            'Иероглифов написано без подсказок: ${chars.length}. '
+            'Слов написано без подсказок: ${words.length} (иероглифов: ${chars.length}). '
             'Кругов: $totalRounds.'
             '${phrases.isEmpty ? '\nФраз только из ваших иероглифов («учу» и «знаю») не нашлось. Отметьте больше слов как «знаю» или «учу», тогда появятся фразы.' : '\nФраз написано без подсказок и ошибок: $phraseSolved из ${phrases.length}.'}\n'
             'Слова добавлены в список «знаю» — они будут встречаться во фразах как повторение.',
@@ -838,8 +1017,8 @@ class _SessionPageState extends State<SessionPage> {
             alignment: WrapAlignment.center,
             spacing: 6,
             children: [
-              for (final h in chars.take(36))
-                Text(h.ch, style: const TextStyle(fontSize: 27)),
+              for (final w in words.take(30))
+                Text(w.hanzi, style: const TextStyle(fontSize: 27)),
             ],
           ),
           const SizedBox(height: 26),

@@ -47,12 +47,31 @@ class Word {
   static String normalizeRu(String s) => s.toLowerCase().replaceAll('ё', 'е');
 
   static const _tones = {
-    'ā': 'a', 'á': 'a', 'ǎ': 'a', 'à': 'a',
-    'ē': 'e', 'é': 'e', 'ě': 'e', 'è': 'e',
-    'ī': 'i', 'í': 'i', 'ǐ': 'i', 'ì': 'i',
-    'ō': 'o', 'ó': 'o', 'ǒ': 'o', 'ò': 'o',
-    'ū': 'u', 'ú': 'u', 'ǔ': 'u', 'ù': 'u',
-    'ǖ': 'u', 'ǘ': 'u', 'ǚ': 'u', 'ǜ': 'u', 'ü': 'u',
+    'ā': 'a',
+    'á': 'a',
+    'ǎ': 'a',
+    'à': 'a',
+    'ē': 'e',
+    'é': 'e',
+    'ě': 'e',
+    'è': 'e',
+    'ī': 'i',
+    'í': 'i',
+    'ǐ': 'i',
+    'ì': 'i',
+    'ō': 'o',
+    'ó': 'o',
+    'ǒ': 'o',
+    'ò': 'o',
+    'ū': 'u',
+    'ú': 'u',
+    'ǔ': 'u',
+    'ù': 'u',
+    'ǖ': 'u',
+    'ǘ': 'u',
+    'ǚ': 'u',
+    'ǜ': 'u',
+    'ü': 'u',
   };
 
   static String _stripTones(String s) {
@@ -189,9 +208,9 @@ class Sentence {
   final List<String> chars;
 
   static List<String> _hanOnly(String s) => [
-        for (final r in s.runes)
-          if (r >= 0x4E00 && r <= 0x9FFF) String.fromCharCode(r)
-      ];
+    for (final r in s.runes)
+      if (r >= 0x4E00 && r <= 0x9FFF) String.fromCharCode(r),
+  ];
 }
 
 class PhraseTask {
@@ -218,8 +237,9 @@ class AppState extends ChangeNotifier {
   static Future<AppState> load() async {
     final prefs = await SharedPreferences.getInstance();
     final s = AppState._(prefs);
-    final w = jsonDecode(await rootBundle.loadString('assets/data/words.json'))
-        as List;
+    final w =
+        jsonDecode(await rootBundle.loadString('assets/data/words.json'))
+            as List;
     s.words = w.map((e) {
       final m = e as Map<String, dynamic>;
       return Word(
@@ -235,23 +255,25 @@ class AppState extends ChangeNotifier {
     for (final x in s.words) {
       s.byHanzi.putIfAbsent(x.hanzi, () => x);
     }
-    final c = jsonDecode(await rootBundle.loadString('assets/data/chars.json'))
-        as Map<String, dynamic>;
+    final c =
+        jsonDecode(await rootBundle.loadString('assets/data/chars.json'))
+            as Map<String, dynamic>;
     s.chars = {
       for (final e in c.entries)
-        e.key: Hanzi.fromJson(e.key, e.value as Map<String, dynamic>)
+        e.key: Hanzi.fromJson(e.key, e.value as Map<String, dynamic>),
     };
-    final r = jsonDecode(await rootBundle.loadString('assets/data/radicals.json'))
-        as Map<String, dynamic>;
+    final r =
+        jsonDecode(await rootBundle.loadString('assets/data/radicals.json'))
+            as Map<String, dynamic>;
     s.radicals = r.map((k, v) => MapEntry(k, v.toString()));
-    final sj = jsonDecode(await rootBundle.loadString('assets/data/sent.json'))
-        as List;
+    final sj =
+        jsonDecode(await rootBundle.loadString('assets/data/sent.json'))
+            as List;
     s.sentences = sj.map((e) {
       final m = e as Map<String, dynamic>;
       return Sentence(m['z'] as String, m['r'] as String);
     }).toList();
-    s.selected
-        .addAll((prefs.getStringList('selected') ?? []).map(int.parse));
+    s.selected.addAll((prefs.getStringList('selected') ?? []).map(int.parse));
     s.known.addAll((prefs.getStringList('known') ?? []).map(int.parse));
     s.selected.removeAll(s.known);
     return s;
@@ -341,6 +363,31 @@ class AppState extends ChangeNotifier {
     return out;
   }
 
+  /// Выбранные слова для письма: каждое слово — одна единица (電影 пишется
+  /// целиком, а не как два разрозненных иероглифа). Повторы убраны.
+  List<Word> practiceWords() {
+    final seen = <String>{};
+    return [
+      for (final w in selectedWords)
+        if (w.hanzi.runes.every(
+              (r) => chars.containsKey(String.fromCharCode(r)),
+            ) &&
+            seen.add(w.hanzi))
+          w,
+    ];
+  }
+
+  /// Примеры употребления: фразы корпуса, где встречается слово. Сначала
+  /// короткие и простые.
+  List<Sentence> examplesFor(String hanzi) {
+    final out = [
+      for (final s in sentences)
+        if (s.zh.contains(hanzi)) s,
+    ];
+    out.sort((a, b) => a.zh.length.compareTo(b.zh.length));
+    return out;
+  }
+
   /// Перевод для иероглифа: свой, либо из выбранного слова.
   Map<String, String> glossFor(List<Hanzi> list) {
     final sel = selectedWords;
@@ -410,9 +457,13 @@ class AppState extends ChangeNotifier {
       Sentence? best;
       var bestScore = 0.0;
       for (final st in left) {
-        final gain = st.chars.toSet().where((c) => fresh.contains(c) && !covered.contains(c)).length;
+        final gain = st.chars
+            .toSet()
+            .where((c) => fresh.contains(c) && !covered.contains(c))
+            .length;
         if (gain == 0) continue;
-        final score = gain * 10.0 - st.chars.length * 0.8 + rnd.nextDouble() * 3;
+        final score =
+            gain * 10.0 - st.chars.length * 0.8 + rnd.nextDouble() * 3;
         if (score > bestScore) {
           bestScore = score;
           best = st;
@@ -436,8 +487,11 @@ class AppState extends ChangeNotifier {
     if (picked.length < count) {
       final rest = left.where((s) => !s.chars.any(fresh.contains)).toList();
       // для повторения берём короткие и разнообразные
-      rest.sort((a, b) => (a.chars.length + rnd.nextInt(4))
-          .compareTo(b.chars.length + rnd.nextInt(4)));
+      rest.sort(
+        (a, b) => (a.chars.length + rnd.nextInt(4)).compareTo(
+          b.chars.length + rnd.nextInt(4),
+        ),
+      );
       picked.addAll(rest.take(count - picked.length));
     }
 
