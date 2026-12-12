@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../state/app_controller.dart';
 import '../theme.dart';
-import 'board_view.dart';
 import 'games_screen.dart';
 import 'phases.dart';
 import 'player_sheet.dart';
@@ -16,11 +15,11 @@ class MatchScreen extends StatelessWidget {
 
   static String phaseTitle(Phase p) => switch (p) {
         Phase.order => 'Порядок хода',
-        Phase.board => 'Ход по карте',
-        Phase.wheel => 'Колесо фортуны',
+        Phase.board => 'Стол',
+        Phase.wheel => 'Колесо',
         Phase.play => 'Игра',
         Phase.results => 'Итоги игры',
-        Phase.rewards => 'Награды',
+        Phase.summary => 'Итоги раунда',
         Phase.finished => 'Победа',
       };
 
@@ -44,34 +43,31 @@ class MatchScreen extends StatelessWidget {
           titleSpacing: 16,
           title: Row(
             children: [
-              Text('РАУНД ${m.round}'),
+              Text('Раунд ${m.round}'),
               const SizedBox(width: 10),
               Flexible(
                 child: Text(
-                  phaseTitle(m.phase).toUpperCase(),
+                  phaseTitle(m.phase),
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 14, color: Pal.accent, letterSpacing: 1),
+                      fontSize: 15,
+                      color: Pal.accent,
+                      fontWeight: FontWeight.w600),
                 ),
               ),
             ],
           ),
           actions: [
             IconButton(
-              tooltip: 'Отменить действие',
+              tooltip: 'Отменить последнее действие',
               onPressed: ctrl.canUndo ? ctrl.undo : null,
               icon: const Icon(Icons.undo),
             ),
             PopupMenuButton<String>(
-              color: Pal.paper,
-              shape: RoundedRectangleBorder(
-                side: const BorderSide(color: Pal.ink, width: 2),
-                borderRadius: BorderRadius.circular(8),
-              ),
+              color: Pal.paperLight,
               onSelected: (v) => _menu(context, v),
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'home', child: Text('В меню (партия сохранится)')),
-                PopupMenuItem(value: 'map', child: Text('Карта')),
                 PopupMenuItem(value: 'rules', child: Text('Правила')),
                 PopupMenuItem(value: 'games', child: Text('Список игр')),
                 PopupMenuItem(value: 'settings', child: Text('Настройки')),
@@ -116,8 +112,6 @@ class MatchScreen extends StatelessWidget {
     switch (v) {
       case 'home':
         ctrl.leaveToMenu();
-      case 'map':
-        showBoardMap(context);
       case 'rules':
         Navigator.push(context,
             MaterialPageRoute(builder: (_) => const RulesScreen()));
@@ -135,12 +129,12 @@ class MatchScreen extends StatelessWidget {
             context,
             'Завершить партию?',
             'Победителем станет тот, у кого больше сундуков, а при равенстве — очков.',
-            ok: 'ЗАВЕРШИТЬ');
+            ok: 'Завершить');
         if (ok) ctrl.finishMatchNow();
       case 'quit':
         final ok = await confirm(context, 'Выйти без сохранения?',
             'Текущая партия будет удалена.',
-            ok: 'УДАЛИТЬ');
+            ok: 'Удалить');
         if (ok) ctrl.abandonMatch();
     }
   }
@@ -199,7 +193,7 @@ class MatchScreen extends StatelessWidget {
       showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('ВНИМАНИЕ'),
+          title: const Text('Внимание'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,7 +207,7 @@ class MatchScreen extends StatelessWidget {
           ),
           actions: [
             FilledButton(
-                onPressed: () => Navigator.pop(ctx), child: const Text('ПОНЯТНО')),
+                onPressed: () => Navigator.pop(ctx), child: const Text('Понятно')),
           ],
         ),
       );
@@ -227,31 +221,26 @@ class _Scoreboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ctrl = context.read<AppController>();
-    final settings = ctrl.settings;
-    final turnId = match.phase == Phase.board ? match.order[match.turn] : null;
+    final settings = context.read<AppController>().settings;
+    final showWater = match.phase == Phase.wheel ||
+        match.phase == Phase.play ||
+        match.phase == Phase.results;
 
     return Container(
       color: Pal.paperDark,
-      height: 112,
+      height: 100,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         itemCount: match.players.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (_, i) {
           final p = match.players[i];
-          final isTurn = p.id == turnId;
-          final isWater = p.id == match.waterId &&
-              (match.phase == Phase.wheel ||
-                  match.phase == Phase.play ||
-                  match.phase == Phase.results);
+          final isWater = showWater && p.id == match.waterId;
           return SizedBox(
-            width: 128,
+            width: 132,
             child: Panel(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
-              color: isTurn ? Pal.paperLight : Pal.paper,
-              borderColor: isTurn ? Pal.accent : Pal.ink,
+              padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
               onTap: () => showPlayerSheet(context, p.id),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,15 +248,7 @@ class _Scoreboard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: Color(p.color),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Pal.ink, width: 1.5),
-                        ),
-                      ),
+                      PlayerDot(color: p.color, size: 12),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(p.name,
@@ -276,6 +257,8 @@ class _Scoreboard extends StatelessWidget {
                             style: const TextStyle(
                                 fontWeight: FontWeight.w700, fontSize: 14.5)),
                       ),
+                      if (isWater)
+                        const Icon(Icons.water_drop, size: 14, color: Pal.accent),
                     ],
                   ),
                   Hearts(lives: p.lives, max: settings.maxLives, size: 15),
@@ -283,26 +266,15 @@ class _Scoreboard extends StatelessWidget {
                     children: [
                       Text('${p.points}',
                           style: const TextStyle(
-                              fontFamily: 'Oswald', fontSize: 20, height: 1)),
+                              fontSize: 18, fontWeight: FontWeight.w700)),
                       const Text(' оч.',
                           style: TextStyle(fontSize: 12, color: Pal.inkSoft)),
                       const Spacer(),
                       const Icon(Icons.inventory_2_outlined,
                           size: 14, color: Pal.gold),
-                      Text('${p.chests}',
+                      Text(' ${p.chests}',
                           style: const TextStyle(
-                              fontFamily: 'Oswald', fontSize: 15)),
-                      if (p.hasShield)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 4),
-                          child: Icon(Icons.shield, size: 14, color: Pal.good),
-                        ),
-                      if (isWater)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 4),
-                          child: Icon(Icons.water_drop,
-                              size: 14, color: Color(0xFF2F5D8A)),
-                        ),
+                              fontSize: 15, fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ],

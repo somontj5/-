@@ -4,8 +4,6 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../state/app_controller.dart';
 import '../theme.dart';
-import 'board_view.dart';
-import 'phases.dart' show PlayerDot;
 
 void showPlayerSheet(BuildContext context, String playerId) {
   showModalBottomSheet<void>(
@@ -15,8 +13,8 @@ void showPlayerSheet(BuildContext context, String playerId) {
       value: context.read<AppController>(),
       child: DraggableScrollableSheet(
         expand: false,
-        initialChildSize: 0.75,
-        maxChildSize: 0.95,
+        initialChildSize: 0.6,
+        maxChildSize: 0.9,
         builder: (ctx, sc) => _PlayerSheet(playerId: playerId, controller: sc),
       ),
     ),
@@ -42,9 +40,13 @@ class _PlayerSheet extends StatelessWidget {
       children: [
         Row(
           children: [
-            PlayerDot(player: p, size: 30),
+            PlayerDot(color: p.color, size: 28),
             const SizedBox(width: 10),
-            Expanded(child: Heading(p.name, size: 26)),
+            Expanded(
+              child: Text(p.name,
+                  style: const TextStyle(
+                      fontSize: 24, fontWeight: FontWeight.w700)),
+            ),
             IconButton(
               tooltip: 'Переименовать',
               icon: const Icon(Icons.edit_outlined),
@@ -57,55 +59,40 @@ class _PlayerSheet extends StatelessWidget {
           child: Column(
             children: [
               _Counter(
-                icon: const Icon(Icons.favorite, color: Pal.accent),
+                icon: const Icon(Icons.favorite, color: Pal.danger),
                 label: 'Жизни',
                 value: '${p.lives} / ${s.maxLives}',
-                onMinus: () => ctrl.adjust(p, lives: -1),
-                onPlus: () => ctrl.adjust(p, lives: 1),
+                onMinus: () => ctrl.changeLives(p, -1),
+                onPlus: p.lives < s.maxLives ? () => ctrl.changeLives(p, 1) : null,
               ),
               const Divider(),
               _Counter(
-                icon: const Icon(Icons.stars_outlined),
+                icon: const Icon(Icons.key_outlined, color: Pal.accent),
                 label: 'Очки (ключи)',
                 value: '${p.points}',
-                onMinus: () => ctrl.adjust(p, points: -1),
-                onPlus: () => ctrl.adjust(p, points: 1),
+                onMinus: () => ctrl.adjustPoints(p, -1),
+                onPlus: () => ctrl.adjustPoints(p, 1),
               ),
               const Divider(),
               _Counter(
                 icon: const Icon(Icons.inventory_2_outlined, color: Pal.gold),
                 label: 'Сундуки',
                 value: '${p.chests} / ${s.chestsToWin}',
-                onMinus: () => ctrl.adjust(p, chests: -1),
-                onPlus: () => ctrl.adjust(p, chests: 1),
+                onMinus: () => ctrl.adjustChests(p, -1),
+                onPlus: () => ctrl.adjustChests(p, 1),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        const Text(
-          'Кнопки ± — ручная поправка, если где-то ошиблись.',
-          style: TextStyle(color: Pal.inkSoft, fontSize: 13),
-        ),
-        if (p.hasShield)
-          const Padding(
-            padding: EdgeInsets.only(top: 10),
-            child: Row(children: [
-              Icon(Icons.shield, color: Pal.good, size: 18),
-              SizedBox(width: 6),
-              Text('Щит активен'),
-            ]),
-          ),
-        const SizedBox(height: 16),
-        const Heading('Предметы', size: 17, color: Pal.accent),
         const SizedBox(height: 8),
-        if (p.items.isEmpty)
-          const Text('Пока нет предметов.',
-              style: TextStyle(color: Pal.inkSoft))
-        else
-          for (final it in p.items.toSet())
-            _ItemRow(player: p, item: it, count: p.items.where((e) => e == it).length),
-        const SizedBox(height: 16),
+        Text(
+          'Кнопки + и − пригодятся, если нужно учесть карточку или поправить ошибку.',
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(color: Pal.inkSoft),
+        ),
+        const SizedBox(height: 14),
         Text('Смертей за партию: ${p.deaths}',
             style: const TextStyle(color: Pal.inkSoft, fontSize: 13)),
       ],
@@ -118,14 +105,14 @@ class _PlayerSheet extends StatelessWidget {
     final res = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('ИМЯ ИГРОКА'),
+        title: const Text('Имя игрока'),
         content: TextField(controller: tc, maxLength: 14, autofocus: true),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('ОТМЕНА')),
+              onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, tc.text),
-              child: const Text('ОК')),
+              child: const Text('Готово')),
         ],
       ),
     );
@@ -145,8 +132,8 @@ class _Counter extends StatelessWidget {
   final Widget icon;
   final String label;
   final String value;
-  final VoidCallback onMinus;
-  final VoidCallback onPlus;
+  final VoidCallback? onMinus;
+  final VoidCallback? onPlus;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -155,136 +142,17 @@ class _Counter extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
           IconButton.outlined(
-              visualDensity: VisualDensity.compact,
-              onPressed: onMinus,
-              icon: const Icon(Icons.remove, size: 18)),
+              onPressed: onMinus, icon: const Icon(Icons.remove, size: 20)),
           SizedBox(
-            width: 62,
+            width: 64,
             child: Center(
               child: Text(value,
-                  style: const TextStyle(fontFamily: 'Oswald', fontSize: 20)),
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w700)),
             ),
           ),
           IconButton.outlined(
-              visualDensity: VisualDensity.compact,
-              onPressed: onPlus,
-              icon: const Icon(Icons.add, size: 18)),
+              onPressed: onPlus, icon: const Icon(Icons.add, size: 20)),
         ],
       );
-}
-
-class _ItemRow extends StatelessWidget {
-  const _ItemRow({required this.player, required this.item, required this.count});
-  final Player player;
-  final ItemType item;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final ctrl = context.read<AppController>();
-    final reason = ctrl.itemBlockReason(player, item);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Panel(
-        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(itemIcon(item), size: 28),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Heading('${item.title}${count > 1 ? '  ×$count' : ''}',
-                          size: 17),
-                      Text(item.rule, style: const TextStyle(fontSize: 13.5)),
-                    ],
-                  ),
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 42),
-                      padding: const EdgeInsets.symmetric(horizontal: 14)),
-                  onPressed: reason != null
-                      ? null
-                      : () async {
-                          Player? target;
-                          if (item.needsTarget) {
-                            target = await _pickTarget(context, ctrl, player);
-                            if (target == null) return;
-                          }
-                          ctrl.useItem(player, item, target: target);
-                          if (context.mounted) Navigator.pop(context);
-                        },
-                  child: const Text('ЮЗ'),
-                ),
-              ],
-            ),
-            if (reason != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(reason,
-                    style: const TextStyle(color: Pal.accent, fontSize: 13)),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<Player?> _pickTarget(
-      BuildContext context, AppController ctrl, Player me) {
-    final others = ctrl.match!.players.where((p) => p.id != me.id).toList();
-    return showDialog<Player>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: Text('ЦЕЛЬ: ${item.title.toUpperCase()}'),
-        children: [
-          for (final o in others)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, o),
-              child: Row(children: [
-                PlayerDot(player: o),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: Text(o.name, style: const TextStyle(fontSize: 17))),
-                Hearts(lives: o.lives, max: ctrl.settings.maxLives, size: 14),
-              ]),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Строка предметов с кнопкой использования — для экрана хода.
-class ItemWrap extends StatelessWidget {
-  const ItemWrap({super.key, required this.player});
-  final Player player;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final it in player.items.toSet())
-          ActionChip(
-            backgroundColor: Pal.paperLight,
-            side: const BorderSide(color: Pal.ink, width: 2),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            avatar: Icon(itemIcon(it), size: 18),
-            label: Text(
-              '${it.title}${player.items.where((e) => e == it).length > 1 ? ' ×${player.items.where((e) => e == it).length}' : ''}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            onPressed: () => showPlayerSheet(context, player.id),
-          ),
-      ],
-    );
-  }
 }

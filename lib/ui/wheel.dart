@@ -167,10 +167,10 @@ class _WheelPainter extends CustomPainter {
   final double angle;
 
   static const _fills = [
-    Color(0xFFF3ECDB),
-    Color(0xFFE0D3AE),
-    Color(0xFFD9C79A),
-    Color(0xFFEADFC2),
+    Color(0xFFFFFFFF),
+    Color(0xFFE3ECF5),
+    Color(0xFFF4EAD2),
+    Color(0xFFE1F0E7),
   ];
 
   @override
@@ -180,8 +180,6 @@ class _WheelPainter extends CustomPainter {
     final rect = Rect.fromCircle(center: center, radius: r);
     final n = games.length;
 
-    // тень в стиле карты
-    canvas.drawCircle(center + const Offset(4, 4), r, Paint()..color = Pal.ink);
 
     if (n == 0) {
       canvas.drawCircle(center, r, Paint()..color = Pal.paperLight);
@@ -195,7 +193,7 @@ class _WheelPainter extends CustomPainter {
       final tp = TextPainter(
         text: const TextSpan(
             text: 'Нет игр',
-            style: TextStyle(fontFamily: 'Oswald', fontSize: 22, color: Pal.ink)),
+            style: TextStyle(fontSize: 22, color: Pal.ink)),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
@@ -212,7 +210,7 @@ class _WheelPainter extends CustomPainter {
       final start = -pi / 2 + i * slice;
       final fill = Paint()..color = _fills[i % _fills.length];
       if (n > 1 && n.isOdd && i == n - 1) {
-        fill.color = const Color(0xFFCDB98A);
+        fill.color = const Color(0xFFF6E3E0);
       }
       canvas.drawArc(rect, start, slice, true, fill);
       canvas.drawArc(
@@ -221,7 +219,7 @@ class _WheelPainter extends CustomPainter {
           slice,
           true,
           Paint()
-            ..color = Pal.ink
+            ..color = Pal.line
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2
             ..strokeJoin = StrokeJoin.round);
@@ -236,7 +234,6 @@ class _WheelPainter extends CustomPainter {
         text: TextSpan(
           text: games[i].name,
           style: TextStyle(
-            fontFamily: 'Oswald',
             fontSize: fontSize,
             fontWeight: FontWeight.w500,
             letterSpacing: 0.4,
@@ -278,10 +275,9 @@ class _WheelPainter extends CustomPainter {
           ..strokeWidth = 3);
     final star = TextPainter(
       text: const TextSpan(
-          text: 'КРУТИ',
+          text: 'Крути',
           style: TextStyle(
-              fontFamily: 'Oswald',
-              fontSize: 9.5,
+                fontSize: 9.5,
               fontWeight: FontWeight.w700,
               color: Pal.accent)),
       textDirection: TextDirection.ltr,

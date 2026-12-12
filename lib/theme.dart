@@ -1,244 +1,146 @@
 import 'package:flutter/material.dart';
 
-/// Палитра взята с самой карты: пергамент, чёрная тушь и один красный акцент.
+/// Спокойная палитра: светло-серый фон, белые карточки, один синий акцент.
 class Pal {
-  static const paper = Color(0xFFF3ECDB);
-  static const paperDark = Color(0xFFE5DBC0);
-  static const paperLight = Color(0xFFFAF6EA);
-  static const ink = Color(0xFF1F1B15);
-  static const inkSoft = Color(0xFF5E5547);
-  static const accent = Color(0xFF9B2F23);
-  static const good = Color(0xFF3D6A3A);
-  static const gold = Color(0xFFB4852A);
+  static const paper = Color(0xFFF4F4F1); // фон экрана
+  static const paperLight = Color(0xFFFFFFFF); // карточки
+  static const paperDark = Color(0xFFE9E8E3); // неактивное, полосы
+  static const line = Color(0xFFD6D5CE);
+  static const ink = Color(0xFF1F2328);
+  static const inkSoft = Color(0xFF666B72);
+  static const accent = Color(0xFF2F5D8A);
+  static const accentSoft = Color(0xFFE3ECF5);
+  static const danger = Color(0xFFB3372B);
+  static const dangerSoft = Color(0xFFF6E3E0);
+  static const good = Color(0xFF2E7D4F);
+  static const goodSoft = Color(0xFFE1F0E7);
+  static const gold = Color(0xFFA8730F);
 
   static const playerColors = <int>[
-    0xFFA23B2E, // кирпичный
-    0xFF2F5D8A, // синий
-    0xFF4B7A3C, // зелёный
-    0xFFC08A1E, // охра
-    0xFF6B4A7A, // сливовый
-    0xFF2F7A78, // морская волна
+    0xFFD04A3A, // красный
+    0xFF2F6DB5, // синий
+    0xFF3E9A55, // зелёный
+    0xFFE2A524, // жёлтый
+    0xFF8A5AB8, // фиолетовый
+    0xFF2C9C9A, // бирюзовый
   ];
 }
 
 ThemeData buildTheme() {
-  const scheme = ColorScheme(
+  final scheme = ColorScheme.fromSeed(
+    seedColor: Pal.accent,
     brightness: Brightness.light,
-    primary: Pal.ink,
-    onPrimary: Pal.paper,
-    secondary: Pal.accent,
-    onSecondary: Pal.paperLight,
-    error: Pal.accent,
-    onError: Pal.paperLight,
+  ).copyWith(
+    primary: Pal.accent,
+    onPrimary: Colors.white,
     surface: Pal.paper,
     onSurface: Pal.ink,
+    error: Pal.danger,
+    outline: Pal.line,
   );
 
-  const border = BorderSide(color: Pal.ink, width: 2);
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
-
-  TextStyle head(double size) => TextStyle(
-        fontFamily: 'Oswald',
-        fontSize: size,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.8,
-        color: Pal.ink,
-      );
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
 
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: Pal.paper,
-    fontFamily: 'PTSans',
-    splashFactory: InkRipple.splashFactory,
-    appBarTheme: AppBarTheme(
+    appBarTheme: const AppBarTheme(
       backgroundColor: Pal.paper,
       foregroundColor: Pal.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: head(22),
-      shape: const Border(bottom: border),
-    ),
-    textTheme: TextTheme(
-      displaySmall: head(34),
-      headlineMedium: head(28),
-      headlineSmall: head(24),
-      titleLarge: head(20),
-      titleMedium: const TextStyle(
-          fontFamily: 'PTSans', fontSize: 17, fontWeight: FontWeight.w700),
-      bodyLarge: const TextStyle(fontSize: 16, height: 1.35),
-      bodyMedium: const TextStyle(fontSize: 14.5, height: 1.35),
-      labelLarge: const TextStyle(
-          fontFamily: 'Oswald',
-          fontSize: 15,
-          letterSpacing: 0.8,
-          fontWeight: FontWeight.w500),
+      titleTextStyle: TextStyle(
+          fontSize: 20, fontWeight: FontWeight.w600, color: Pal.ink),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: Pal.ink,
-        foregroundColor: Pal.paper,
-        disabledBackgroundColor: Pal.paperDark,
-        disabledForegroundColor: Pal.inkSoft,
         shape: shape,
         minimumSize: const Size(64, 50),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        textStyle: const TextStyle(
-            fontFamily: 'Oswald',
-            fontSize: 16,
-            letterSpacing: 1,
-            fontWeight: FontWeight.w500),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: Pal.ink,
-        side: border,
+        side: const BorderSide(color: Pal.line),
         shape: shape,
         minimumSize: const Size(64, 50),
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        textStyle: const TextStyle(
-            fontFamily: 'Oswald',
-            fontSize: 16,
-            letterSpacing: 1,
-            fontWeight: FontWeight.w500),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: Pal.ink,
-        textStyle: const TextStyle(
-            fontFamily: 'Oswald', fontSize: 15, letterSpacing: 0.8),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Pal.paperLight,
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8), borderSide: border),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Pal.line)),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8), borderSide: border),
-      focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Pal.accent, width: 2.5)),
-      labelStyle: const TextStyle(color: Pal.inkSoft),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Pal.line)),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: Pal.paper,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: Pal.ink, width: 2)),
-      titleTextStyle: head(22),
+      backgroundColor: Pal.paperLight,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      titleTextStyle: const TextStyle(
+          fontSize: 20, fontWeight: FontWeight.w600, color: Pal.ink),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: Pal.paper,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-        side: BorderSide(color: Pal.ink, width: 2),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
     ),
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? Pal.paper : Pal.inkSoft),
-      trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? Pal.ink : Pal.paperDark),
-      trackOutlineColor: const WidgetStatePropertyAll(Pal.ink),
-    ),
-    dividerTheme: const DividerThemeData(color: Pal.ink, thickness: 1.5),
+    dividerTheme: const DividerThemeData(color: Pal.line, thickness: 1),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Pal.ink,
-      contentTextStyle: const TextStyle(
-          fontFamily: 'PTSans', fontSize: 15, color: Pal.paper),
+      contentTextStyle: const TextStyle(fontSize: 15, color: Colors.white),
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
     ),
   );
 }
 
-/// Панель в стиле каменной плитки с карты: толстая обводка и жёсткая тень.
+/// Обычная карточка: белый фон и тонкая рамка.
 class Panel extends StatelessWidget {
   const Panel({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(14),
     this.color = Pal.paperLight,
-    this.dashed = false,
-    this.shadow = true,
-    this.borderColor = Pal.ink,
+    this.borderColor = Pal.line,
+    this.borderWidth = 1,
     this.onTap,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color color;
-  final bool dashed;
-  final bool shadow;
   final Color borderColor;
+  final double borderWidth;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final deco = BoxDecoration(
+    return Material(
       color: color,
-      borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: borderColor, width: 2),
-      boxShadow: shadow
-          ? const [BoxShadow(color: Pal.ink, offset: Offset(3, 3))]
-          : null,
-    );
-    final content = Padding(padding: padding, child: child);
-    Widget w = DecoratedBox(
-      decoration: deco,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: borderColor, width: borderWidth),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: onTap == null
-          ? content
-          : Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: onTap,
-                child: content,
-              ),
-            ),
+          ? Padding(padding: padding, child: child)
+          : InkWell(
+              onTap: onTap, child: Padding(padding: padding, child: child)),
     );
-    if (dashed) {
-      w = CustomPaint(
-        foregroundPainter: _DashedBorder(borderColor),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-              color: color, borderRadius: BorderRadius.circular(10)),
-          child: content,
-        ),
-      );
-    }
-    return w;
   }
-}
-
-class _DashedBorder extends CustomPainter {
-  _DashedBorder(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rrect = RRect.fromRectAndRadius(
-        Offset.zero & size, const Radius.circular(10));
-    final path = Path()..addRRect(rrect.deflate(1));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    for (final m in path.computeMetrics()) {
-      double d = 0;
-      while (d < m.length) {
-        canvas.drawPath(m.extractPath(d, d + 7), paint);
-        d += 12;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedBorder old) => old.color != color;
 }
 
 class Hearts extends StatelessWidget {
@@ -258,7 +160,7 @@ class Hearts extends StatelessWidget {
             child: Icon(
               i < lives ? Icons.favorite : Icons.favorite_border,
               size: size,
-              color: i < lives ? Pal.accent : Pal.inkSoft,
+              color: i < lives ? Pal.danger : Pal.inkSoft,
             ),
           ),
       ],
@@ -266,6 +168,7 @@ class Hearts extends StatelessWidget {
   }
 }
 
+/// Заголовок блока.
 class Heading extends StatelessWidget {
   const Heading(this.text, {super.key, this.size = 20, this.color = Pal.ink});
   final String text;
@@ -274,32 +177,24 @@ class Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-        text.toUpperCase(),
+        text,
         style: TextStyle(
-          fontFamily: 'Oswald',
           fontSize: size,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1,
+          fontWeight: FontWeight.w700,
           color: color,
         ),
       );
 }
 
-/// Свиток-плашка, как «СТАРТ» и «ПОЛЕ ДЛЯ ИГРЫ» на карте.
-class ScrollBanner extends StatelessWidget {
-  const ScrollBanner(this.text, {super.key});
-  final String text;
+class PlayerDot extends StatelessWidget {
+  const PlayerDot({super.key, required this.color, this.size = 22});
+  final int color;
+  final double size;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-      decoration: BoxDecoration(
-        color: Pal.paperLight,
-        border: Border.all(color: Pal.ink, width: 2),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Heading(text, size: 18),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: Color(color), shape: BoxShape.circle),
+      );
 }

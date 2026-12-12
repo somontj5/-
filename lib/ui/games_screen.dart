@@ -14,18 +14,13 @@ class GamesScreen extends StatelessWidget {
     final games = ctrl.games;
     final active = games.where((g) => g.enabled).length;
     return Scaffold(
-      appBar: AppBar(title: const Text('ИГРЫ НА КОЛЕСЕ')),
+      appBar: AppBar(title: const Text('Игры на колесе')),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: Pal.accent,
-        foregroundColor: Pal.paperLight,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: Pal.ink, width: 2),
-        ),
+        foregroundColor: Colors.white,
         onPressed: () => showGameEditor(context),
         icon: const Icon(Icons.add),
-        label: const Text('НОВАЯ ИГРА',
-            style: TextStyle(fontFamily: 'Oswald', letterSpacing: 1)),
+        label: const Text('Новая игра'),
       ),
       body: SafeArea(
         child: ListView(
@@ -100,7 +95,7 @@ Future<void> showGameEditor(BuildContext context, {MiniGame? game}) async {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) => AlertDialog(
-        title: Text(game == null ? 'НОВАЯ ИГРА' : 'РЕДАКТИРОВАТЬ'),
+        title: Text(game == null ? 'Новая игра' : 'Редактировать'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -139,7 +134,7 @@ Future<void> showGameEditor(BuildContext context, {MiniGame? game}) async {
         actions: [
           if (game != null)
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: Pal.accent),
+              style: TextButton.styleFrom(foregroundColor: Pal.danger),
               onPressed: () async {
                 final ok = await confirm(ctx, 'Удалить «${game.name}»?',
                     'Игру нельзя будет вернуть.');
@@ -148,10 +143,10 @@ Future<void> showGameEditor(BuildContext context, {MiniGame? game}) async {
                   Navigator.pop(ctx);
                 }
               },
-              child: const Text('УДАЛИТЬ'),
+              child: const Text('Удалить'),
             ),
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('ОТМЕНА')),
+              onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
           FilledButton(
             onPressed: () {
               final n = name.text.trim();
@@ -181,7 +176,7 @@ Future<void> showGameEditor(BuildContext context, {MiniGame? game}) async {
               }
               Navigator.pop(ctx);
             },
-            child: const Text('СОХРАНИТЬ'),
+            child: const Text('Сохранить'),
           ),
         ],
       ),
@@ -193,16 +188,16 @@ Future<void> showGameEditor(BuildContext context, {MiniGame? game}) async {
 }
 
 Future<bool> confirm(BuildContext context, String title, String text,
-    {String ok = 'ДА'}) async {
+    {String ok = 'Да'}) async {
   final r = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title.toUpperCase()),
+      title: Text(title),
       content: Text(text),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('ОТМЕНА')),
+            child: const Text('Отмена')),
         FilledButton(
             onPressed: () => Navigator.pop(ctx, true), child: Text(ok)),
       ],

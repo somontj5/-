@@ -21,6 +21,9 @@ class AppController extends ChangeNotifier {
   }
 
   final SharedPreferences _prefs;
+
+  @visibleForTesting
+  SharedPreferences get prefsForTest => _prefs;
   final Random _rng = Random();
 
   Settings settings = Settings();
@@ -180,7 +183,7 @@ class AppController extends ChangeNotifier {
     savedNames = players.map((p) => p.name).toList();
     showHome = false;
     match = Match(players: players, order: players.map((p) => p.id).toList());
-    _log('Партия началась. Нужно сундуков для победы: ${settings.chestsToWin}.');
+    _log('Партия началась. Сундуков для победы: ${settings.chestsToWin}.');
     _commit();
   }
 
@@ -203,12 +206,7 @@ class AppController extends ChangeNotifier {
     _commit();
   }
 
-  Player get current {
-    final m = match!;
-    return m.byId(m.order[m.turn]);
-  }
-
-  /// Броски кубика за первый порядок хода. Ничьи разрешаются случайно.
+  /// Бросок кубика за каждого игрока для порядка хода. Ничьи решаются случайно.
   void rollForOrder() {
     final m = match!;
     _snapshot();
@@ -234,106 +232,94 @@ class AppController extends ChangeNotifier {
     final m = match!;
     _snapshot();
     _log('Порядок хода: ${m.order.map((id) => m.byId(id).name).join(', ')}.');
-    _enterBoard();
+    m.waterId = null;
+    m.phase = Phase.board;
     _commit();
   }
 
-  void _enterBoard() {
-    final m = match!;
-    m.turn = 0;
-    m.phase = Phase.board;
-    if (m.chest == null) _spawnChest();
-  }
+  // -------------------------------------------------------------------- стол
 
-  void _spawnChest({int? avoidSpot}) {
+  /// Игрок встал на клетку: применяем её действие.
+  void applyTile(Player p, TileType t) {
     final m = match!;
-    int spot;
-    do {
-      spot = 1 + _rng.nextInt(6);
-    } while (spot == avoidSpot);
-    final lo = min(settings.chestMin, settings.chestMax);
-    final hi = max(settings.chestMin, settings.chestMax);
-    final cost = lo + _rng.nextInt(hi - lo + 1);
-    m.chest = Chest(spot: spot, cost: cost);
-    _log('Появился сундук на точке №$spot, цена $cost оч.');
-  }
-
-  // ------------------------------------------------------------ ход по карте
-
-  void applyTile(TileType t) {
-    final m = match!;
-    final p = current;
-    _snapshot();
+    if (m.phase == Phase.finished) return;
     switch (t) {
       case TileType.plus1:
-      case TileType.minus1:
       case TileType.plus2:
+      case TileType.minus1:
       case TileType.minus2:
+        _snapshot();
         final before = p.points;
         p.points = max(0, p.points + t.pointsDelta);
-        final real = p.points - before;
-        _log('${p.name}: клетка ${_signed(t.pointsDelta)} оч. (итог: $real).');
-        if (real != t.pointsDelta) {
-          _note('У ${p.name} не хватило очков, ушли в 0.');
+        _log('${p.name}: ${t.title} (было $before, стало ${p.points}).');
+        if (p.points - before != t.pointsDelta) {
+          _note('У ${p.name} не хватило очков, осталось 0.');
         }
-      case TileType.item:
-        final it = _randomItem();
-        p.items.add(it);
-        _log('${p.name} взял предмет: ${it.title}.');
-        _note('${p.name} получает предмет: ${it.title}.');
+        _commit();
       case TileType.damage:
+        _snapshot();
         _damage(p, 1, 'клетка урона');
-      case TileType.empty:
+        _commit();
       case TileType.chest:
-        break;
+        openChest(p);
     }
-    _commit();
-    if (m.phase == Phase.finished) return;
   }
 
-  String _signed(int v) => v > 0 ? '+$v' : '−${v.abs()}';
+  int get chestCost => settings.chestCost;
 
-  bool get canOpenChest {
-    final m = match;
-    if (m == null || m.chest == null || m.phase != Phase.board) return false;
-    return current.points >= m.chest!.cost;
-  }
+  bool canOpenChest(Player p) => p.points >= settings.chestCost;
 
-  void openChest() {
+  void openChest(Player p) {
     final m = match!;
-    final c = m.chest;
-    if (c == null) return;
-    final p = current;
-    if (p.points < c.cost) return;
+    final cost = settings.chestCost;
+    if (p.points < cost) {
+      _note('${p.name}: не хватает ${cost - p.points} оч. на сундук ($cost).');
+      notifyListeners();
+      return;
+    }
     _snapshot();
-    p.points -= c.cost;
+    p.points -= cost;
     p.chests += 1;
-    _log('${p.name} открыл сундук (№${c.spot}) за ${c.cost} оч. '
+    _log('${p.name} открыл сундук за $cost оч. '
         'Сундуков: ${p.chests}/${settings.chestsToWin}.');
-    m.chest = null;
     if (p.chests >= settings.chestsToWin) {
       m.phase = Phase.finished;
       m.winnerId = p.id;
       _note('${p.name} собрал нужное число сундуков и побеждает!', severe: true);
     } else {
-      _note('${p.name} открывает сундук! Новый сундук уже на карте.');
-      _spawnChest(avoidSpot: c.spot);
+      _note('${p.name} открывает сундук: −$cost оч. '
+          '(${p.chests}/${settings.chestsToWin}).');
     }
     _commit();
   }
 
-  void endTurn() {
-    final m = match!;
+  /// Кнопки «+» и «−» у жизней. Минус до нуля убивает игрока.
+  void changeLives(Player p, int delta) {
+    if (delta == 0) return;
+    if (delta > 0 && p.lives >= settings.maxLives) return;
     _snapshot();
-    if (m.turn < m.order.length - 1) {
-      m.turn++;
+    if (delta > 0) {
+      p.lives = min(settings.maxLives, p.lives + delta);
+      _log('${p.name}: жизнь +$delta (${p.lives}).');
     } else {
-      m.waterId = m.order.last;
-      _log('Все сходили. «Вода» — ${m.byId(m.waterId!).name}.');
-      m.phase = Phase.wheel;
+      _damage(p, -delta, 'ручная правка');
     }
     _commit();
   }
+
+  /// Все сходили по карте: последний по порядку становится «водой».
+  void endBoard() {
+    final m = match!;
+    if (m.waterId == null) return;
+    _snapshot();
+    _log('Все сходили. «Вода»: ${m.byId(m.waterId!).name}.');
+    m.phase = Phase.wheel;
+    _commit();
+  }
+
+  /// Бросок кубиков по выбору. Ничего не сохраняет.
+  List<int> rollDice(int count) =>
+      [for (var i = 0; i < count; i++) 1 + _rng.nextInt(6)];
 
   // ---------------------------------------------------- колесо и мини-игра
 
@@ -368,7 +354,7 @@ class AppController extends ChangeNotifier {
     _commit();
   }
 
-  /// [ranking] — id игроков от 1 места к последнему.
+  /// [ranking]: id игроков от 1 места к последнему.
   void submitResults(List<String> ranking) {
     final m = match!;
     _snapshot();
@@ -380,37 +366,22 @@ class AppController extends ChangeNotifier {
       lines.add(ResultLine(playerId: p.id, place: i + 1, points: pts));
     }
     _log('Итоги «${gameById(m.gameId)?.name ?? '?'}»: '
-        '${ranking.map((id) => m.byId(id).name).join(' › ')}.');
-
-    // Последнее место теряет жизнь (щит спасает).
-    final loser = m.byId(ranking.last);
-    _damage(loser, 1, 'последнее место');
-
-    // Щиты действуют до конца раунда.
-    for (final p in m.players) {
-      if (p.shieldRound != null && p.shieldRound! <= m.round) p.shieldRound = null;
-    }
-
-    // Предметы лучшим местам.
-    m.rewards = [];
-    final k = min(settings.itemWinners, max(0, ranking.length - 1));
-    for (var i = 0; i < k; i++) {
-      final item = _randomItem();
-      m.byId(ranking[i]).items.add(item);
-      m.rewards.add(Reward(playerId: ranking[i], item: item));
-      _log('${m.byId(ranking[i]).name} получает предмет: ${item.title}.');
+        '${ranking.map((id) => m.byId(id).name).join(' > ')}.');
+    if (ranking.length > 1) {
+      _damage(m.byId(ranking.last), 1, 'последнее место');
     }
     m.results = lines;
     m.lastGameId = m.gameId;
-    m.phase = Phase.rewards;
+    m.phase = Phase.summary;
     _commit();
   }
 
-  void revealReward(int index) {
+  /// Кто берёт карточку из колоды после этой игры.
+  List<Player> get cardTakers {
     final m = match!;
-    if (index < 0 || index >= m.rewards.length) return;
-    m.rewards[index].revealed = true;
-    _commit();
+    final k = min(settings.cardWinners, max(0, m.results.length - 1));
+    final lines = [...m.results]..sort((a, b) => a.place.compareTo(b.place));
+    return [for (final r in lines.take(k)) m.byId(r.playerId)];
   }
 
   void nextRound() {
@@ -418,24 +389,17 @@ class AppController extends ChangeNotifier {
     _snapshot();
     m.round += 1;
     m.gameId = null;
-    m.rewards = [];
-    if (settings.orderByResults && m.results.isNotEmpty) {
-      final byPlace = [...m.results]..sort((a, b) => a.place.compareTo(b.place));
-      m.order = byPlace.map((r) => r.playerId).toList();
-    } else {
-      m.order = (m.players.map((p) => p.id).toList()..shuffle(_rng));
-    }
+    m.waterId = null;
     m.results = [];
-    _enterBoard();
-    _log('Раунд ${m.round}. Порядок: ${m.order.map((id) => m.byId(id).name).join(', ')}.');
+    m.phase = Phase.board;
+    _log('Раунд ${m.round}.');
     _commit();
   }
 
   void finishMatchNow() {
     final m = match!;
     _snapshot();
-    final ranked = standings();
-    m.winnerId = ranked.first.id;
+    m.winnerId = standings().first.id;
     m.phase = Phase.finished;
     _log('Партия завершена досрочно.');
     _commit();
@@ -450,76 +414,17 @@ class AppController extends ChangeNotifier {
       });
   }
 
-  // ---------------------------------------------------------------- предметы
-
-  ItemType _randomItem() => ItemType.values[_rng.nextInt(ItemType.values.length)];
-
-  /// Причина, по которой предмет сейчас нельзя применить, либо null.
-  String? itemBlockReason(Player p, ItemType t) {
-    final m = match!;
-    if (m.phase == Phase.finished) return 'Партия закончена.';
-    if (t.boardOnly) {
-      if (m.phase != Phase.board) return 'Работает только во время хода по карте.';
-      if (current.id != p.id) return 'Использовать можно только в свой ход.';
-    }
-    if (t == ItemType.medkit && p.lives >= settings.maxLives) {
-      return 'Жизни уже полные.';
-    }
-    if (t == ItemType.shield && p.hasShield) return 'Щит уже активен.';
-    return null;
-  }
-
-  /// Применяет предмет. [target] нужен для телепорта и истребителя.
-  void useItem(Player p, ItemType t, {Player? target}) {
-    final m = match!;
-    if (itemBlockReason(p, t) != null) return;
-    if (t.needsTarget && (target == null || target.id == p.id)) return;
-    final idx = p.items.indexOf(t);
-    if (idx < 0) return;
-    _snapshot();
-    p.items.removeAt(idx);
-    switch (t) {
-      case ItemType.medkit:
-        p.lives = min(settings.maxLives, p.lives + 1);
-        _log('${p.name} использует Аптечку (+1 жизнь).');
-        _note('${p.name} восстанавливает 1 жизнь.');
-      case ItemType.shield:
-        p.shieldRound = m.round + (m.phase == Phase.rewards ? 1 : 0);
-        _log('${p.name} активирует Щит.');
-        _note('${p.name} под щитом: ближайший урон не пройдёт.');
-      case ItemType.fighter:
-        _log('${p.name} запускает Истребитель в ${target!.name}.');
-        _damage(target, 1, 'Истребитель (${p.name})');
-      case ItemType.teleport:
-        _log('${p.name} меняется местами с ${target!.name} (Телепорт).');
-        _note('Поменяй местами фишки: ${p.name} ⇄ ${target.name}.');
-      case ItemType.dice:
-        _log('${p.name} использует Кубик: ходит ещё раз.');
-        _note('${p.name} бросает кубик ещё раз.');
-    }
-    _commit();
-  }
-
   // ------------------------------------------------------------------ урон
 
   void _damage(Player p, int amount, String source) {
-    if (p.hasShield) {
-      p.shieldRound = null;
-      _log('Щит ${p.name} поглотил урон ($source).');
-      _note('Щит спас ${p.name} от урона ($source).');
-      return;
-    }
     p.lives -= amount;
     _log('${p.name} теряет жизнь ($source). Осталось: ${max(0, p.lives)}.');
     if (p.lives <= 0) {
       p.deaths += 1;
       p.lives = settings.respawnLives.clamp(1, settings.maxLives);
-      if (settings.loseItemsOnDeath) p.items.clear();
       _log('${p.name} убит и возрождается на чекпоинте.');
       _note(
-        '${p.name} убит! Переставь фишку на любой чекпоинт. '
-        'Жизни восстановлены: ${p.lives}.'
-        '${settings.loseItemsOnDeath ? ' Предметы потеряны.' : ''}',
+        '${p.name} убит. Фишку на чекпоинт, жизни восстановлены: ${p.lives}.',
         severe: true,
       );
     } else {
@@ -529,15 +434,17 @@ class AppController extends ChangeNotifier {
 
   // ------------------------------------------------------- ручные поправки
 
-  void adjust(Player p, {int points = 0, int lives = 0, int chests = 0}) {
+  void adjustPoints(Player p, int delta) {
     _snapshot();
-    p.points = max(0, p.points + points);
-    p.lives = (p.lives + lives).clamp(1, settings.maxLives);
-    p.chests = max(0, p.chests + chests);
-    _log('Ручная правка ${p.name}: '
-        '${points != 0 ? 'очки ${_signed(points)} ' : ''}'
-        '${lives != 0 ? 'жизни ${_signed(lives)} ' : ''}'
-        '${chests != 0 ? 'сундуки ${_signed(chests)}' : ''}'.trim());
+    p.points = max(0, p.points + delta);
+    _log('Правка: ${p.name} ${delta > 0 ? '+' : '−'}${delta.abs()} оч.');
+    _commit();
+  }
+
+  void adjustChests(Player p, int delta) {
+    _snapshot();
+    p.chests = max(0, p.chests + delta);
+    _log('Правка: ${p.name} сундуки ${delta > 0 ? '+' : '−'}${delta.abs()}.');
     _commit();
   }
 

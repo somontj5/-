@@ -13,18 +13,18 @@ Future<void> main() async {
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppController(prefs),
-      child: const PartyQuestApp(),
+      child: const HelperApp(),
     ),
   );
 }
 
-class PartyQuestApp extends StatelessWidget {
-  const PartyQuestApp({super.key});
+class HelperApp extends StatelessWidget {
+  const HelperApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: '1234 Party Quest',
+      title: 'Помощник 1234',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       home: const _Root(),

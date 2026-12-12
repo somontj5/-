@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../state/app_controller.dart';
 import '../theme.dart';
-import 'board_view.dart';
+import 'phases.dart' show TileButton;
 
 class RulesScreen extends StatelessWidget {
   const RulesScreen({super.key});
@@ -13,93 +13,70 @@ class RulesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppController>().settings;
     final points = [
-      for (var i = 0; i < 4; i++) '${i + 1} место — ${s.pointsForPlace(i)}'
+      for (var i = 0; i < 4; i++) '${i + 1} место: ${s.pointsForPlace(i)}'
     ].join(', ');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('ПРАВИЛА')),
+      appBar: AppBar(title: const Text('Правила')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const _Block('Что это', [
+              'Приложение помогает вести настольную игру-ходилку: считает '
+                  'очки, жизни и сундуки, крутит колесо с подвижными играми и '
+                  'записывает места. Поле, фишки и карточки остаются на столе.',
+            ]),
             _Block('Цель', [
-              'Первым открыть ${s.chestsToWin} '
-                  '${_chests(s.chestsToWin)}. Сундук открывается за очки — '
-                  'это «ключи». Очки тратятся при открытии.',
+              'Первым открыть ${s.chestsToWin} ${_chests(s.chestsToWin)}. '
+                  'Сундук стоит ${s.chestCost} очков («ключей»), очки тратятся '
+                  'при открытии.',
             ]),
             _Block('Раунд', [
-              '1. Каждый ходит по карте: бросает кубик, идёт по клеткам и '
-                  'выполняет эффект клетки. Если встал на сундук и хватает '
-                  'очков — открывает.',
-              '2. Кто сходил последним, становится «водой» в следующей игре.',
-              '3. Колесо фортуны выбирает подвижную игру.',
-              '4. После игры выбираете, кто какое место занял.',
-              '5. Очки: $points. Последнее место теряет 1 жизнь.',
-              '6. Лучшие ${s.itemWinners} получают случайный предмет.',
+              '1. Каждый по очереди бросает кубик (настоящий или в приложении) '
+                  'и ходит фишкой по карте.',
+              '2. Кто встал на клетку с действием: на экране «Стол» нажмите '
+                  'на игрока, потом на иконку клетки. Очки и жизни '
+                  'пересчитаются сами.',
+              '3. Кто сходил последним, становится «водой» в следующей игре.',
+              '4. Колесо выбирает подвижную игру.',
+              '5. После игры отметьте, кто какое место занял. Очки: $points.',
+              '6. Последнее место теряет 1 жизнь.',
+              '7. Лучшие ${s.cardWinners} берут карточку из колоды. Что на ней '
+                  'написано, решайте за столом, жизни меняются кнопками + и −.',
             ]),
             _Block('Жизни', [
-              'У каждого по ${s.maxLives} жизни. Жизнь теряется за последнее '
-                  'место, клетку урона и предмет «Истребитель». На нуле игрока '
-                  'убивают: его фишка переносится на чекпоинт, жизни '
-                  'восстанавливаются до ${s.respawnLives}'
-                  '${s.loseItemsOnDeath ? ', предметы сгорают' : ''}.',
+              'У каждого по ${s.maxLives} жизни. На нуле игрока «убивают»: '
+                  'фишка идёт на чекпоинт, жизни возвращаются до '
+                  '${s.respawnLives}.',
             ]),
             const SizedBox(height: 4),
-            const Heading('Клетки карты', size: 17, color: Pal.accent),
+            const Heading('Иконки клеток', size: 17),
             const SizedBox(height: 6),
             Panel(
               child: Column(
                 children: [
                   for (final t in TileType.values)
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(vertical: 5),
                       child: Row(
                         children: [
                           SizedBox(
-                              width: 70,
-                              child: TileGlyph(type: t, compact: true)),
-                          const SizedBox(width: 12),
-                          Expanded(child: Text(t.legend)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Heading('Предметы', size: 17, color: Pal.accent),
-            const SizedBox(height: 6),
-            Panel(
-              child: Column(
-                children: [
-                  for (final it in ItemType.values)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(itemIcon(it), size: 24),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Heading(it.title, size: 16),
-                                Text(it.rule),
-                              ],
-                            ),
+                            width: 96,
+                            height: 70,
+                            child: TileButton(
+                                type: t,
+                                chestCost: s.chestCost,
+                                onTap: null,
+                                enabled: true),
                           ),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(t.legend(s.chestCost))),
                         ],
                       ),
                     ),
                 ],
               ),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: () => showBoardMap(context),
-              icon: const Icon(Icons.map_outlined),
-              label: const Text('ПОКАЗАТЬ КАРТУ'),
             ),
           ],
         ),
@@ -126,7 +103,7 @@ class _Block extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Heading(title, size: 17, color: Pal.accent),
+            Heading(title, size: 17),
             const SizedBox(height: 6),
             Panel(
               child: Column(

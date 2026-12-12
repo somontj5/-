@@ -41,7 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (ctrl.match != null) {
       final ok = await confirm(context, 'Начать заново?',
           'Незаконченная партия будет удалена.',
-          ok: 'НАЧАТЬ');
+          ok: 'Начать');
       if (!ok || !mounted) return;
     }
     final names = <String>[];
@@ -67,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final ctrl = context.watch<AppController>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('1234 PARTY QUEST'),
+        title: const Text('Помощник 1234'),
         actions: [
           IconButton(
             tooltip: 'Правила',
@@ -83,11 +83,12 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             if (ctrl.match != null) ...[
               Panel(
-                color: const Color(0xFFEFE3B8),
+                color: Pal.accentSoft,
+                borderColor: Pal.accentSoft,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Heading('Есть незаконченная партия', size: 18),
+                    const Heading('Есть незаконченная партия', size: 18),
                     const SizedBox(height: 4),
                     Text(
                       'Раунд ${ctrl.match!.round}, игроков: ${ctrl.match!.players.length}.',
@@ -95,18 +96,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 10),
                     FilledButton(
                       onPressed: ctrl.resumeMatch,
-                      child: const Text('ПРОДОЛЖИТЬ'),
+                      child: const Text('Продолжить'),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 18),
             ],
-            const Center(child: ScrollBanner('Новая партия')),
-            const SizedBox(height: 6),
+            const Heading('Новая партия', size: 24),
+            const SizedBox(height: 4),
             Text(
-              'Кто играет? Цвет фишки закрепляется за номером места за столом.',
-              textAlign: TextAlign.center,
+              'Кто играет? Цвет закрепляется за номером места за столом.',
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
@@ -127,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Center(
                       child: Text('$_count',
                           style: const TextStyle(
-                              fontFamily: 'Oswald', fontSize: 26)),
+                              fontSize: 24, fontWeight: FontWeight.w700)),
                     ),
                   ),
                   IconButton.outlined(
@@ -150,13 +150,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       decoration: BoxDecoration(
                         color: Color(Pal.playerColors[i]),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Pal.ink, width: 2),
                       ),
                       alignment: Alignment.center,
                       child: Text('${i + 1}',
                           style: const TextStyle(
-                              fontFamily: 'Oswald',
                               color: Colors.white,
+                              fontWeight: FontWeight.w700,
                               fontSize: 18)),
                     ),
                     const SizedBox(width: 12),
@@ -179,7 +178,7 @@ class _HomeScreenState extends State<HomeScreen> {
             FilledButton.icon(
               onPressed: _start,
               icon: const Icon(Icons.flag_outlined),
-              label: const Text('НАЧАТЬ ПАРТИЮ'),
+              label: const Text('Начать партию'),
             ),
             const SizedBox(height: 22),
             Row(
@@ -191,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         MaterialPageRoute(
                             builder: (_) => const GamesScreen())),
                     icon: const Icon(Icons.casino_outlined),
-                    label: Text('ИГРЫ (${ctrl.games.length})'),
+                    label: Text('Игры (${ctrl.games.length})'),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -202,7 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         MaterialPageRoute(
                             builder: (_) => const SettingsScreen())),
                     icon: const Icon(Icons.tune),
-                    label: const Text('НАСТРОЙКИ'),
+                    label: const Text('Настройки'),
                   ),
                 ),
               ],

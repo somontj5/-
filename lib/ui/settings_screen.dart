@@ -16,11 +16,30 @@ class SettingsScreen extends StatelessWidget {
     final inMatch = ctrl.match != null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('НАСТРОЙКИ')),
+      appBar: AppBar(title: const Text('Настройки')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _Section('Кубики', [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Кубик в приложении'),
+                subtitle: const Text(
+                    'Выключите, если играете с настоящими кубиками.',
+                    style: TextStyle(fontSize: 13)),
+                value: s.showDice,
+                onChanged: (v) => ctrl.updateSettings((s) => s.showDice = v),
+              ),
+              if (s.showDice)
+                _Stepper(
+                  label: 'Сколько кубиков',
+                  value: s.diceCount,
+                  min: 1,
+                  max: 2,
+                  onChanged: (v) => ctrl.updateSettings((s) => s.diceCount = v),
+                ),
+            ]),
             _Section('Победа и сундуки', [
               _Stepper(
                 label: 'Сундуков для победы',
@@ -30,24 +49,12 @@ class SettingsScreen extends StatelessWidget {
                 onChanged: (v) => ctrl.updateSettings((s) => s.chestsToWin = v),
               ),
               _Stepper(
-                label: 'Цена сундука: от',
-                value: s.chestMin,
-                min: 1,
-                max: 60,
-                onChanged: (v) => ctrl.updateSettings((s) {
-                  s.chestMin = v;
-                  if (s.chestMax < v) s.chestMax = v;
-                }),
-              ),
-              _Stepper(
-                label: 'Цена сундука: до',
-                value: s.chestMax,
-                min: 1,
-                max: 80,
-                onChanged: (v) => ctrl.updateSettings((s) {
-                  s.chestMax = v;
-                  if (s.chestMin > v) s.chestMin = v;
-                }),
+                label: 'Цена сундука (очков)',
+                value: s.chestCost,
+                min: 5,
+                max: 200,
+                step: 5,
+                onChanged: (v) => ctrl.updateSettings((s) => s.chestCost = v),
               ),
             ]),
             _Section('Жизни', [
@@ -68,13 +75,6 @@ class SettingsScreen extends StatelessWidget {
                 max: s.maxLives,
                 onChanged: (v) => ctrl.updateSettings((s) => s.respawnLives = v),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Предметы сгорают при смерти'),
-                value: s.loseItemsOnDeath,
-                onChanged: (v) =>
-                    ctrl.updateSettings((s) => s.loseItemsOnDeath = v),
-              ),
             ]),
             _Section('Очки за места', [
               for (var i = 0; i < 6; i++)
@@ -82,7 +82,8 @@ class SettingsScreen extends StatelessWidget {
                   label: '${i + 1} место',
                   value: s.pointsForPlace(i),
                   min: 0,
-                  max: 30,
+                  max: 100,
+                  step: 5,
                   onChanged: (v) => ctrl.updateSettings((s) {
                     final list = [...s.placePoints];
                     while (list.length <= i) {
@@ -95,7 +96,7 @@ class SettingsScreen extends StatelessWidget {
               const Padding(
                 padding: EdgeInsets.only(top: 4),
                 child: Text(
-                  'Стандарт: 10 / 8 / 6 / 4. Лишние места получают значение '
+                  'Стандарт: 20 / 15 / 10 / 5. Лишние места получают значение '
                   'последнего.',
                   style: TextStyle(color: Pal.inkSoft, fontSize: 13),
                 ),
@@ -103,27 +104,17 @@ class SettingsScreen extends StatelessWidget {
             ]),
             _Section('Раунды', [
               _Stepper(
-                label: 'Предметы лучшим местам',
-                value: s.itemWinners,
+                label: 'Карточки лучшим местам',
+                value: s.cardWinners,
                 min: 0,
                 max: 4,
-                onChanged: (v) => ctrl.updateSettings((s) => s.itemWinners = v),
+                onChanged: (v) => ctrl.updateSettings((s) => s.cardWinners = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Не повторять игру два раза подряд'),
                 value: s.noRepeat,
                 onChanged: (v) => ctrl.updateSettings((s) => s.noRepeat = v),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Порядок хода по итогам игры'),
-                subtitle: const Text(
-                    'Иначе порядок каждый раунд случайный.',
-                    style: TextStyle(fontSize: 13)),
-                value: s.orderByResults,
-                onChanged: (v) =>
-                    ctrl.updateSettings((s) => s.orderByResults = v),
               ),
             ]),
             const SizedBox(height: 4),
@@ -133,24 +124,23 @@ class SettingsScreen extends StatelessWidget {
                     context,
                     'Сбросить настройки?',
                     'Правила вернутся к стандартным. Список игр не изменится.',
-                    ok: 'СБРОСИТЬ');
+                    ok: 'Сбросить');
                 if (ok) {
                   ctrl.updateSettings((s) {
                     final d = Settings();
                     s.maxLives = d.maxLives;
                     s.respawnLives = d.respawnLives;
                     s.chestsToWin = d.chestsToWin;
-                    s.chestMin = d.chestMin;
-                    s.chestMax = d.chestMax;
+                    s.chestCost = d.chestCost;
                     s.placePoints = d.placePoints;
-                    s.itemWinners = d.itemWinners;
+                    s.cardWinners = d.cardWinners;
                     s.noRepeat = d.noRepeat;
-                    s.loseItemsOnDeath = d.loseItemsOnDeath;
-                    s.orderByResults = d.orderByResults;
+                    s.showDice = d.showDice;
+                    s.diceCount = d.diceCount;
                   });
                 }
               },
-              child: const Text('СБРОСИТЬ К СТАНДАРТУ'),
+              child: const Text('Сбросить к стандарту'),
             ),
             if (inMatch)
               const Padding(
@@ -179,7 +169,7 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Heading(title, size: 17, color: Pal.accent),
+          Heading(title, size: 17),
           const SizedBox(height: 6),
           Panel(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
@@ -198,6 +188,7 @@ class _Stepper extends StatelessWidget {
     required this.min,
     required this.max,
     required this.onChanged,
+    this.step = 1,
   });
 
   final String label;
@@ -205,6 +196,7 @@ class _Stepper extends StatelessWidget {
   final int min;
   final int max;
   final ValueChanged<int> onChanged;
+  final int step;
 
   @override
   Widget build(BuildContext context) {
@@ -215,19 +207,20 @@ class _Stepper extends StatelessWidget {
           Expanded(child: Text(label, style: const TextStyle(fontSize: 16))),
           IconButton.outlined(
             visualDensity: VisualDensity.compact,
-            onPressed: value > min ? () => onChanged(value - 1) : null,
+            onPressed: value > min ? () => onChanged((value - step).clamp(min, max)) : null,
             icon: const Icon(Icons.remove, size: 18),
           ),
           SizedBox(
-            width: 40,
+            width: 48,
             child: Center(
               child: Text('$value',
-                  style: const TextStyle(fontFamily: 'Oswald', fontSize: 22)),
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w700)),
             ),
           ),
           IconButton.outlined(
             visualDensity: VisualDensity.compact,
-            onPressed: value < max ? () => onChanged(value + 1) : null,
+            onPressed: value < max ? () => onChanged((value + step).clamp(min, max)) : null,
             icon: const Icon(Icons.add, size: 18),
           ),
         ],

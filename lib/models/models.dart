@@ -2,43 +2,16 @@
 /// сохранять и откатывать на шаг назад.
 library;
 
-enum ItemType { teleport, fighter, medkit, dice, shield }
-
-extension ItemInfo on ItemType {
-  String get title => switch (this) {
-        ItemType.teleport => 'Телепорт',
-        ItemType.fighter => 'Истребитель',
-        ItemType.medkit => 'Аптечка',
-        ItemType.dice => 'Кубик',
-        ItemType.shield => 'Щит',
-      };
-
-  String get rule => switch (this) {
-        ItemType.teleport => 'Меняет цель и тебя местами на карте.',
-        ItemType.fighter => 'Сносит 1 жизнь выбранной цели.',
-        ItemType.medkit => 'Восполняет 1 жизнь.',
-        ItemType.dice => 'Даёт сходить ещё раз.',
-        ItemType.shield => 'До конца раунда один раз не получаешь урон.',
-      };
-
-  bool get needsTarget => this == ItemType.teleport || this == ItemType.fighter;
-
-  /// Работает только во время хода по карте.
-  bool get boardOnly => this == ItemType.teleport || this == ItemType.dice;
-}
-
-enum TileType { empty, plus1, minus1, plus2, minus2, item, damage, chest }
+enum TileType { plus1, plus2, minus1, minus2, damage, chest }
 
 extension TileInfo on TileType {
-  String get label => switch (this) {
-        TileType.empty => 'ПУСТО',
-        TileType.plus1 => 'ОЧКО',
-        TileType.minus1 => 'ОЧКО',
-        TileType.plus2 => 'ОЧКА',
-        TileType.minus2 => 'ОЧКА',
-        TileType.item => 'ПРЕДМЕТ',
-        TileType.damage => 'УРОН',
-        TileType.chest => 'СУНДУК',
+  String get title => switch (this) {
+        TileType.plus1 => '+1 очко',
+        TileType.plus2 => '+2 очка',
+        TileType.minus1 => '−1 очко',
+        TileType.minus2 => '−2 очка',
+        TileType.damage => 'Урон',
+        TileType.chest => 'Сундук',
       };
 
   int get pointsDelta => switch (this) {
@@ -49,77 +22,72 @@ extension TileInfo on TileType {
         _ => 0,
       };
 
-  String get legend => switch (this) {
-        TileType.empty => 'Ничего не происходит.',
-        TileType.plus1 => '+1 очко.',
-        TileType.minus1 => '−1 очко.',
-        TileType.plus2 => '+2 очка.',
-        TileType.minus2 => '−2 очка.',
-        TileType.item => 'Берёшь случайный предмет.',
-        TileType.damage => '−1 жизнь (щит спасает).',
-        TileType.chest => 'Если сундук здесь, можно открыть за ключи-очки.',
+  String legend(int chestCost) => switch (this) {
+        TileType.plus1 => 'Игрок получает 1 очко.',
+        TileType.plus2 => 'Игрок получает 2 очка.',
+        TileType.minus1 => 'Игрок теряет 1 очко.',
+        TileType.minus2 => 'Игрок теряет 2 очка.',
+        TileType.damage => 'Игрок теряет 1 жизнь.',
+        TileType.chest => 'Игрок открывает сундук за $chestCost очков.',
       };
 }
 
-enum Phase { order, board, wheel, play, results, rewards, finished }
+enum Phase { order, board, wheel, play, results, summary, finished }
 
 class Settings {
   Settings({
     this.maxLives = 3,
     this.respawnLives = 3,
     this.chestsToWin = 3,
-    this.chestMin = 10,
-    this.chestMax = 20,
+    this.chestCost = 50,
     List<int>? placePoints,
-    this.itemWinners = 2,
+    this.cardWinners = 2,
     this.noRepeat = true,
-    this.loseItemsOnDeath = true,
-    this.orderByResults = false,
-  }) : placePoints = placePoints ?? [10, 8, 6, 4, 2, 0];
+    this.showDice = true,
+    this.diceCount = 1,
+  }) : placePoints = placePoints ?? [20, 15, 10, 5, 0, 0];
 
   int maxLives;
   int respawnLives;
   int chestsToWin;
-  int chestMin;
-  int chestMax;
+  int chestCost;
   List<int> placePoints;
-  int itemWinners;
-  bool noRepeat;
-  bool loseItemsOnDeath;
 
-  /// true — следующий раунд ходит в порядке мест прошлой игры,
-  /// false — порядок хода каждый раунд случайный.
-  bool orderByResults;
+  /// Сколько лучших мест после игры берут карточку из колоды.
+  int cardWinners;
+  bool noRepeat;
+
+  /// Показывать ли кубик в приложении (если есть настоящие, можно выключить).
+  bool showDice;
+
+  /// Сколько кубиков бросает приложение: 1 или 2.
+  int diceCount;
 
   int pointsForPlace(int index) =>
       index < placePoints.length ? placePoints[index] : placePoints.last;
-
-  Settings copy() => Settings.fromJson(toJson());
 
   Map<String, dynamic> toJson() => {
         'maxLives': maxLives,
         'respawnLives': respawnLives,
         'chestsToWin': chestsToWin,
-        'chestMin': chestMin,
-        'chestMax': chestMax,
+        'chestCost': chestCost,
         'placePoints': placePoints,
-        'itemWinners': itemWinners,
+        'cardWinners': cardWinners,
         'noRepeat': noRepeat,
-        'loseItemsOnDeath': loseItemsOnDeath,
-        'orderByResults': orderByResults,
+        'showDice': showDice,
+        'diceCount': diceCount,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
         maxLives: j['maxLives'] as int? ?? 3,
         respawnLives: j['respawnLives'] as int? ?? 3,
         chestsToWin: j['chestsToWin'] as int? ?? 3,
-        chestMin: j['chestMin'] as int? ?? 10,
-        chestMax: j['chestMax'] as int? ?? 20,
+        chestCost: j['chestCost'] as int? ?? 50,
         placePoints: (j['placePoints'] as List?)?.cast<int>().toList(),
-        itemWinners: j['itemWinners'] as int? ?? 2,
+        cardWinners: j['cardWinners'] as int? ?? 2,
         noRepeat: j['noRepeat'] as bool? ?? true,
-        loseItemsOnDeath: j['loseItemsOnDeath'] as bool? ?? true,
-        orderByResults: j['orderByResults'] as bool? ?? false,
+        showDice: j['showDice'] as bool? ?? true,
+        diceCount: j['diceCount'] as int? ?? 1,
       );
 }
 
@@ -247,9 +215,7 @@ class Player {
     this.points = 0,
     this.chests = 0,
     this.deaths = 0,
-    this.shieldRound,
-    List<ItemType>? items,
-  }) : items = items ?? [];
+  });
 
   final String id;
   String name;
@@ -259,12 +225,6 @@ class Player {
   int chests;
   int deaths;
 
-  /// Раунд, до конца которого действует щит. null — щита нет.
-  int? shieldRound;
-  List<ItemType> items;
-
-  bool get hasShield => shieldRound != null;
-
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -273,8 +233,6 @@ class Player {
         'points': points,
         'chests': chests,
         'deaths': deaths,
-        'shieldRound': shieldRound,
-        'items': items.map((e) => e.name).toList(),
       };
 
   factory Player.fromJson(Map<String, dynamic> j) => Player(
@@ -285,35 +243,6 @@ class Player {
         points: j['points'] as int? ?? 0,
         chests: j['chests'] as int? ?? 0,
         deaths: j['deaths'] as int? ?? 0,
-        shieldRound: j['shieldRound'] as int?,
-        items: (j['items'] as List? ?? [])
-            .map((e) => ItemType.values.byName(e as String))
-            .toList(),
-      );
-}
-
-class Chest {
-  Chest({required this.spot, required this.cost});
-  final int spot;
-  final int cost;
-
-  Map<String, dynamic> toJson() => {'spot': spot, 'cost': cost};
-  factory Chest.fromJson(Map<String, dynamic> j) =>
-      Chest(spot: j['spot'] as int, cost: j['cost'] as int);
-}
-
-class Reward {
-  Reward({required this.playerId, required this.item, this.revealed = false});
-  final String playerId;
-  final ItemType item;
-  bool revealed;
-
-  Map<String, dynamic> toJson() =>
-      {'playerId': playerId, 'item': item.name, 'revealed': revealed};
-  factory Reward.fromJson(Map<String, dynamic> j) => Reward(
-        playerId: j['playerId'] as String,
-        item: ItemType.values.byName(j['item'] as String),
-        revealed: j['revealed'] as bool? ?? false,
       );
 }
 
@@ -322,24 +251,17 @@ class ResultLine {
     required this.playerId,
     required this.place,
     required this.points,
-    this.note = '',
   });
   final String playerId;
   final int place;
   final int points;
-  final String note;
 
-  Map<String, dynamic> toJson() => {
-        'playerId': playerId,
-        'place': place,
-        'points': points,
-        'note': note,
-      };
+  Map<String, dynamic> toJson() =>
+      {'playerId': playerId, 'place': place, 'points': points};
   factory ResultLine.fromJson(Map<String, dynamic> j) => ResultLine(
         playerId: j['playerId'] as String,
         place: j['place'] as int,
         points: j['points'] as int,
-        note: j['note'] as String? ?? '',
       );
 }
 
@@ -349,17 +271,13 @@ class Match {
     this.round = 1,
     this.phase = Phase.order,
     List<String>? order,
-    this.turn = 0,
-    this.chest,
     this.gameId,
     this.lastGameId,
     this.waterId,
-    List<Reward>? rewards,
     List<ResultLine>? results,
     this.winnerId,
     List<String>? log,
   })  : order = order ?? [],
-        rewards = rewards ?? [],
         results = results ?? [],
         log = log ?? [];
 
@@ -367,14 +285,12 @@ class Match {
   int round;
   Phase phase;
   List<String> order;
-  int turn;
-  Chest? chest;
+
   String? gameId;
   String? lastGameId;
 
-  /// Кто сходил последним в этом раунде — тот «вода» в следующей игре.
+  /// Кто сходил последним в этом раунде, тот «вода» в следующей игре.
   String? waterId;
-  List<Reward> rewards;
   List<ResultLine> results;
   String? winnerId;
   List<String> log;
@@ -386,12 +302,9 @@ class Match {
         'round': round,
         'phase': phase.name,
         'order': order,
-        'turn': turn,
-        'chest': chest?.toJson(),
         'gameId': gameId,
         'lastGameId': lastGameId,
         'waterId': waterId,
-        'rewards': rewards.map((e) => e.toJson()).toList(),
         'results': results.map((e) => e.toJson()).toList(),
         'winnerId': winnerId,
         'log': log,
@@ -404,16 +317,9 @@ class Match {
         round: j['round'] as int,
         phase: Phase.values.byName(j['phase'] as String),
         order: (j['order'] as List).cast<String>().toList(),
-        turn: j['turn'] as int,
-        chest: j['chest'] == null
-            ? null
-            : Chest.fromJson(j['chest'] as Map<String, dynamic>),
         gameId: j['gameId'] as String?,
         lastGameId: j['lastGameId'] as String?,
         waterId: j['waterId'] as String?,
-        rewards: (j['rewards'] as List)
-            .map((e) => Reward.fromJson(e as Map<String, dynamic>))
-            .toList(),
         results: (j['results'] as List)
             .map((e) => ResultLine.fromJson(e as Map<String, dynamic>))
             .toList(),
