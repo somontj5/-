@@ -8,6 +8,7 @@ import '../logic/progress.dart';
 import '../logic/puzzles.dart';
 import 'board.dart';
 import 'puzzle_screen.dart';
+import 'theme.dart';
 
 /// Карточка линии: разбор по шагам и кнопка тренировки.
 class LineScreen extends StatefulWidget {
@@ -56,7 +57,7 @@ class _LineScreenState extends State<LineScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l.title)),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
         children: [
           BoardView(
             game: g,
@@ -104,16 +105,17 @@ class _LineScreenState extends State<LineScreen> {
                   icon: const Icon(Icons.last_page)),
             ],
           ),
-          if (note != null)
-            Card(
-              color: Theme.of(context).colorScheme.tertiaryContainer,
-              child: Padding(padding: const EdgeInsets.all(12), child: Text(note)),
-            ),
-          const SizedBox(height: 8),
-          Text(l.summary),
+          if (note != null) ...[
+            const SizedBox(height: 4),
+            MessagePanel(text: note, color: C.blue),
+          ],
+          const SizedBox(height: 12),
+          Text(l.summary,
+              style: const TextStyle(fontSize: 15, height: 1.35, color: C.text)),
           if (l.outcome.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('Итог: ${l.outcome}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text('Итог: ${l.outcome}',
+                style: const TextStyle(fontWeight: FontWeight.w800, color: C.green)),
           ],
           const SizedBox(height: 10),
           Wrap(spacing: 4, runSpacing: 2, children: [
@@ -128,35 +130,44 @@ class _LineScreenState extends State<LineScreen> {
           ListenableBuilder(
             listenable: progress,
             builder: (_, __) => Column(children: [
-              Text(
-                progress.isLearned(l.id)
-                    ? 'Выучено. ${progress.isDue(l.id) ? 'Пора повторить!' : 'Повтор через ${progress.daysLeft(l.id)} дн.'}'
-                    : 'Серия чистых проходов: ${progress.streakOf(l.id)} из ${Progress.goal}',
-                textAlign: TextAlign.center,
-              ),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (!progress.isLearned(l.id)) ...[
+                  StreakDots(n: progress.streakOf(l.id), total: Progress.goal, size: 12),
+                  const SizedBox(width: 10),
+                ],
+                Flexible(
+                  child: Text(
+                    progress.isLearned(l.id)
+                        ? 'Выучено. ${progress.isDue(l.id) ? 'Пора повторить!' : 'Повтор через ${progress.daysLeft(l.id)} дн.'}'
+                        : 'Чистых проходов подряд: ${progress.streakOf(l.id)} из ${Progress.goal}',
+                    style: const TextStyle(color: C.sub, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ]),
               if (!l.isTrap && progress.unlockedBy(l.id).isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     'Открывает ловушки: ${progress.unlockedBy(l.id).map((t) => t.title).join(', ')}',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontStyle: FontStyle.italic),
+                    style: const TextStyle(color: C.blue, fontSize: 13),
                   ),
                 ),
             ]),
           ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            icon: const Icon(Icons.play_arrow),
-            label: const Text('Тренировка без подсказок'),
+          const SizedBox(height: 14),
+          ChunkyButton(
+            icon: Icons.play_arrow_rounded,
+            label: 'Тренировка',
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => TrainScreen(line: l))),
           ),
           if (l.theme != null) ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.extension),
-              label: Text('Задачи по теме: ${puzzleThemes[l.theme]}'),
+            const SizedBox(height: 6),
+            ChunkyButton(
+              primary: false,
+              icon: Icons.extension,
+              label: 'Задачи: ${puzzleThemes[l.theme]}',
               onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => PuzzleScreen(theme: l.theme))),
             ),
@@ -343,7 +354,7 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
     return Scaffold(
       appBar: AppBar(title: Text(line.title)),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
         children: [
           BoardView(
             game: game,
@@ -356,17 +367,13 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
             onTap: handleTap,
           ),
           const SizedBox(height: 10),
-          Card(
-            color: messageColor == Colors.black87
-                ? null
-                : messageColor.withValues(alpha: 0.1),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(message,
-                  style: TextStyle(color: messageColor, fontSize: 16)),
-            ),
-          ),
-          if (note != null) Text(note),
+          MessagePanel(
+              text: message,
+              color: messageColor == Colors.black87 ? C.sub : _tone(messageColor)),
+          if (note != null) ...[
+            const SizedBox(height: 8),
+            MessagePanel(text: note, color: C.blue),
+          ],
           ListenableBuilder(
             listenable: progress,
             builder: (_, __) => Padding(
@@ -374,14 +381,7 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (var i = 0; i < Progress.goal; i++)
-                    Icon(
-                      i < progress.streakOf(line.id)
-                          ? Icons.star
-                          : Icons.star_border,
-                      color: Colors.amber.shade700,
-                      size: 30,
-                    ),
+                  StreakDots(n: progress.streakOf(line.id), total: Progress.goal, size: 14),
                 ],
               ),
             ),
@@ -389,18 +389,20 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
+                child: ChunkyButton(
+                  primary: false,
                   onPressed: canMove ? _useHint : null,
-                  icon: const Icon(Icons.lightbulb_outline),
-                  label: const Text('Подсказка'),
+                  icon: Icons.lightbulb_outline,
+                  label: 'Подсказка',
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
-                child: FilledButton.icon(
+                child: ChunkyButton(
+                  primary: false,
                   onPressed: _restart,
-                  icon: const Icon(Icons.replay),
-                  label: const Text('Заново'),
+                  icon: Icons.replay,
+                  label: 'Заново',
                 ),
               ),
             ],
@@ -408,5 +410,12 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
         ],
       ),
     );
+  }
+
+  Color _tone(Color c) {
+    if (c == Colors.green.shade800) return C.green;
+    if (c == Colors.red.shade700) return C.red;
+    if (c == Colors.blue.shade800) return C.blue;
+    return C.gold;
   }
 }

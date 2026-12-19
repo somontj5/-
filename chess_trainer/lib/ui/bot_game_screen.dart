@@ -5,6 +5,7 @@ import '../data/lines.dart';
 import '../logic/engine.dart';
 import '../main.dart' show progress;
 import 'board.dart';
+import 'theme.dart';
 
 class BotSetup extends StatefulWidget {
   const BotSetup({super.key});
@@ -22,41 +23,50 @@ class _BotSetupState extends State<BotSetup> {
         final traps = progress.learnedOf(LineKind.trap);
         final opens = progress.learnedOf(LineKind.opening);
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
           children: [
-            Text('Игра с ботом', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            const Text(
-              'Бот специально ведёт партию так, чтобы вы попали в дебют или '
-              'ловушку, которую вы учите. Чем больше линий вы выучили, тем '
-              'разнообразнее его ходы. Если вы свернули с книжных ходов, бот '
-              'играет сам.',
+            const Text('Игра с ботом',
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                  color: C.surface, borderRadius: BorderRadius.circular(12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text(
+                  'Бот ведёт партию в дебют или ловушку, которую вы учите. '
+                  'Чем больше выучено — тем разнообразнее его ходы. '
+                  'Свернули с книжных ходов — бот играет сам.',
+                  style: TextStyle(color: C.sub, height: 1.35, fontSize: 14),
+                ),
+                const SizedBox(height: 14),
+                Row(children: [
+                  _num('$traps', 'ловушек', C.gold),
+                  const SizedBox(width: 28),
+                  _num('$opens', 'дебютов', C.green),
+                  const SizedBox(width: 28),
+                  _num('${progress.learnedCount}', 'всего линий', C.blue),
+                ]),
+              ]),
             ),
-            const SizedBox(height: 12),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.insights),
-                title: Text('Выучено: ловушек $traps, дебютов $opens'),
-                subtitle: Text(
-                    'Бот знает ${progress.learnedCount} линий. Начатые линии он тоже использует.'),
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              icon: const Icon(Icons.circle_outlined),
-              label: const Text('Играть белыми'),
+            const SizedBox(height: 16),
+            ChunkyButton(
+              icon: Icons.circle_outlined,
+              label: 'Играть белыми',
               onPressed: () => _start(Side.white),
             ),
-            const SizedBox(height: 8),
-            FilledButton.tonalIcon(
-              icon: const Icon(Icons.circle),
-              label: const Text('Играть чёрными'),
+            const SizedBox(height: 6),
+            ChunkyButton(
+              primary: false,
+              icon: Icons.circle,
+              label: 'Играть чёрными',
               onPressed: () => _start(Side.black),
             ),
-            const SizedBox(height: 24),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Сбросить весь прогресс'),
+            const SizedBox(height: 28),
+            TextButton.icon(
+              icon: const Icon(Icons.delete_outline, color: C.sub),
+              label: const Text('Сбросить весь прогресс',
+                  style: TextStyle(color: C.sub)),
               onPressed: () async {
                 final ok = await showDialog<bool>(
                   context: context,
@@ -65,7 +75,7 @@ class _BotSetupState extends State<BotSetup> {
                     content: const Text('Все серии и выученные линии будут обнулены.'),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Нет')),
-                      TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Сбросить')),
+                      TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Сбросить', style: TextStyle(color: C.red))),
                     ],
                   ),
                 );
@@ -77,6 +87,16 @@ class _BotSetupState extends State<BotSetup> {
       },
     );
   }
+
+  Widget _num(String n, String l, Color c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(n,
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: c, height: 1)),
+          const SizedBox(height: 2),
+          Text(l, style: const TextStyle(fontSize: 11.5, color: C.sub)),
+        ],
+      );
 
   void _start(Side s) => Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => BotGameScreen(side: s)));
@@ -170,7 +190,7 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
     return Scaffold(
       appBar: AppBar(title: Text('Партия $mine')),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
         children: [
           BoardView(
             game: game,
@@ -181,29 +201,37 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
             onTap: handleTap,
           ),
           const SizedBox(height: 10),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(status, style: const TextStyle(fontSize: 16)),
-            ),
-          ),
-          if (history.isNotEmpty)
-            Text(game.san_moves().whereType<String>().toList().asMap().entries.map((e) =>
-                e.key.isEven ? '${e.key ~/ 2 + 1}.${e.value}' : e.value).join(' ')),
-          const SizedBox(height: 10),
+          MessagePanel(
+              text: status,
+              color: reached != null
+                  ? C.gold
+                  : game.game_over
+                      ? C.blue
+                      : thinking
+                          ? C.sub
+                          : C.green),
+          if (history.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+                game.san_moves().whereType<String>().toList().asMap().entries.map((e) =>
+                    e.key.isEven ? '${e.key ~/ 2 + 1}.${e.value}' : e.value).join(' '),
+                style: const TextStyle(color: C.sub, fontSize: 13, height: 1.4)),
+          ],
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.flag),
-                label: const Text('Сдаться'),
+              child: ChunkyButton(
+                primary: false,
+                icon: Icons.flag_outlined,
+                label: 'Сдаться',
                 onPressed: game.game_over ? null : () => Navigator.of(context).pop(),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
-              child: FilledButton.icon(
-                icon: const Icon(Icons.refresh),
-                label: const Text('Новая партия'),
+              child: ChunkyButton(
+                icon: Icons.refresh,
+                label: 'Новая',
                 onPressed: thinking
                     ? null
                     : () => Navigator.of(context).pushReplacement(MaterialPageRoute(

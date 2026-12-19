@@ -39,10 +39,8 @@ class BoardView extends StatelessWidget {
   Widget build(BuildContext context) {
     return AspectRatio(
       aspectRatio: 1,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFF3E5A2B), width: 2),
-        ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -76,7 +74,7 @@ class BoardView extends StatelessWidget {
     final dark = (file + rank) % 2 == 0;
     var color = dark ? kDark : kLight;
     if (lastMove.contains(sq)) {
-      color = Color.alphaBlend(const Color(0x80F6F669), color);
+      color = Color.alphaBlend(const Color(0x88F5F56A), color);
     }
     if (hint.contains(sq)) {
       color = Color.alphaBlend(const Color(0xB03D8BFF), color);
@@ -127,14 +125,14 @@ class BoardView extends StatelessWidget {
                 left: 2,
                 top: 1,
                 child: Text('${rank + 1}',
-                    style: TextStyle(fontSize: 9, color: txt, fontWeight: FontWeight.bold)),
+                    style: TextStyle(fontSize: 10, color: txt, fontWeight: FontWeight.w800)),
               ),
             if (r == 7)
               Positioned(
                 right: 2,
                 bottom: 0,
                 child: Text('abcdefgh'[file],
-                    style: TextStyle(fontSize: 9, color: txt, fontWeight: FontWeight.bold)),
+                    style: TextStyle(fontSize: 10, color: txt, fontWeight: FontWeight.w800)),
               ),
           ],
         ),
@@ -212,7 +210,7 @@ class _ArrowPainter extends CustomPainter {
       ..lineTo(base.dx - n.dx * w, base.dy - n.dy * w)
       ..lineTo(p1.dx - n.dx * w, p1.dy - n.dy * w)
       ..close();
-    canvas.drawPath(path, Paint()..color = const Color(0xCC1565C0));
+    canvas.drawPath(path, Paint()..color = const Color(0xD9F2B33D));
   }
 
   @override

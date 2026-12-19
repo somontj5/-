@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../logic/puzzles.dart';
 import '../main.dart' show puzzles;
 import 'board.dart';
+import 'theme.dart';
 
 class PuzzleHome extends StatelessWidget {
   const PuzzleHome({super.key});
@@ -14,51 +15,92 @@ class PuzzleHome extends StatelessWidget {
       listenable: puzzles,
       builder: (context, _) {
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
           children: [
-            Text('Задачи', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.trending_up),
-                title: Text('Ваш рейтинг: ${puzzles.shownRating}'),
-                subtitle: Text(
-                    'Решено ${puzzles.solvedTotal}, не решено ${puzzles.failedTotal}. '
-                    'Решили — задачи сложнее, ошиблись — легче.'),
-              ),
+            const Text('Задачи',
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                  color: C.surface, borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('ВАШ РЕЙТИНГ',
+                      style: TextStyle(
+                          fontSize: 11,
+                          letterSpacing: 1.2,
+                          color: C.sub,
+                          fontWeight: FontWeight.w800)),
+                  Text('${puzzles.shownRating}',
+                      style: const TextStyle(
+                          fontSize: 42,
+                          height: 1.1,
+                          fontWeight: FontWeight.w900,
+                          color: C.green)),
+                ]),
+                const Spacer(),
+                _stat('${puzzles.solvedTotal}', 'решено', C.green),
+                const SizedBox(width: 18),
+                _stat('${puzzles.failedTotal}', 'ошибок', C.red),
+              ]),
             ),
-            if (puzzles.dueCount > 0)
-              Card(
-                color: Theme.of(context).colorScheme.tertiaryContainer,
-                child: ListTile(
-                  leading: const Icon(Icons.history),
-                  title: Text('Вернулись нерешённые: ${puzzles.dueCount}'),
-                  subtitle: const Text('Нерешённая задача возвращается через день, потом реже.'),
-                ),
+            if (puzzles.dueCount > 0) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: C.gold.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10)),
+                child: Row(children: [
+                  const Icon(Icons.history, color: C.gold),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: Text('Вернулись нерешённые: ${puzzles.dueCount}',
+                          style: const TextStyle(
+                              color: C.gold, fontWeight: FontWeight.w800))),
+                ]),
               ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Решать задачи'),
+            ],
+            const SizedBox(height: 14),
+            ChunkyButton(
+              icon: Icons.play_arrow_rounded,
+              label: 'Решать задачи',
               onPressed: () => _open(context, null),
             ),
-            const SizedBox(height: 16),
-            Text('По темам', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Wrap(spacing: 8, runSpacing: 4, children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 22, bottom: 8),
+              child: Text('ПО ТЕМАМ',
+                  style: TextStyle(
+                      fontSize: 12,
+                      letterSpacing: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: C.sub)),
+            ),
+            Wrap(spacing: 8, runSpacing: 8, children: [
               for (final e in puzzleThemes.entries)
-                ActionChip(label: Text(e.value), onPressed: () => _open(context, e.key)),
+                ActionChip(
+                    label: Text(e.value),
+                    onPressed: () => _open(context, e.key)),
             ]),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             const Text(
-              'Задачи из открытой базы Lichess (лицензия CC0), уровень 800–1800.',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
+              'Решили — следующие задачи сложнее, ошиблись — легче. '
+              'Нерешённая задача вернётся через день, потом реже.\n'
+              'База Lichess (CC0), уровень 800–1800.',
+              style: TextStyle(fontSize: 12.5, color: C.sub, height: 1.4),
             ),
           ],
         );
       },
     );
   }
+
+  Widget _stat(String n, String l, Color c) => Column(children: [
+        Text(n,
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: c)),
+        Text(l, style: const TextStyle(fontSize: 11, color: C.sub)),
+      ]);
 
   void _open(BuildContext c, String? theme) => Navigator.of(c)
       .push(MaterialPageRoute(builder: (_) => PuzzleScreen(theme: theme)));
@@ -210,12 +252,12 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 16),
-            child: Center(child: Text('${puzzles.shownRating}')),
+            child: Center(child: Text('${puzzles.shownRating}', style: const TextStyle(fontWeight: FontWeight.w900, color: C.green, fontSize: 17))),
           ),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
         children: [
           BoardView(
             game: game,
@@ -228,23 +270,19 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
             onTap: handleTap,
           ),
           const SizedBox(height: 10),
-          Card(
-            color: messageColor == Colors.black87
-                ? null
-                : messageColor.withValues(alpha: 0.1),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(message,
-                  style: TextStyle(color: messageColor, fontSize: 16)),
-            ),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            icon: const Icon(Icons.skip_next),
-            label: Text(done ? 'Следующая задача' : 'Пропустить'),
-            onPressed: p == null && !done && !busy
-                ? null
-                : () => _load(p?.id),
+          MessagePanel(
+              text: message,
+              color: messageColor == Colors.black87
+                  ? C.sub
+                  : messageColor == Colors.red.shade700
+                      ? C.red
+                      : C.green),
+          const SizedBox(height: 12),
+          ChunkyButton(
+            icon: Icons.skip_next_rounded,
+            label: done ? 'Следующая задача' : 'Пропустить',
+            primary: done,
+            onPressed: p == null && !done && !busy ? null : () => _load(p?.id),
           ),
         ],
       ),
