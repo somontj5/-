@@ -42,49 +42,56 @@ class BotBrain {
 
   /// Линии, в которые бот готов вести игрока.
   List<OpeningLine> get pool {
-    final mine = allLines.where((l) => l.side == userSide).toList();
+    final mine = allLines
+        .where((l) => l.side == userSide && progress.isUnlocked(l))
+        .toList();
     final learned = mine.where((l) => progress.isLearned(l.id)).toList();
     final started = mine.where((l) => progress.of(l.id).streak > 0).toList();
     final seen = {...learned, ...started}.toList();
     return seen.isNotEmpty ? seen : mine.take(2).toList();
   }
 
-  bool get hasStudied => allLines
-      .where((l) => l.side == userSide)
-      .any((l) => progress.isLearned(l.id) || progress.of(l.id).streak > 0);
-
   double _weight(OpeningLine l) {
+    if (progress.isDue(l.id)) return 5; // пора повторить — чаще
     if (progress.isLearned(l.id)) return 3;
     return 1;
   }
 
-  /// Линии, всё ещё совпадающие с ходами партии.
-  List<OpeningLine> matching(List<String> history) {
-    return pool.where((l) {
-      if (l.moves.length < history.length) return false;
-      for (var i = 0; i < history.length; i++) {
-        if (normSan(l.moves[i]) != history[i]) return false;
+  /// Пути (главные и боковые), всё ещё совпадающие с ходами партии.
+  List<(OpeningLine, List<String>)> matching(List<String> history) {
+    final res = <(OpeningLine, List<String>)>[];
+    for (final l in pool) {
+      for (final path in l.paths) {
+        if (path.length < history.length) continue;
+        var ok = true;
+        for (var i = 0; i < history.length; i++) {
+          if (normSan(path[i]) != history[i]) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) res.add((l, path));
       }
-      return true;
-    }).toList();
+    }
+    return res;
   }
 
   BotChoice choose(ch.Chess g, List<String> history) {
     final ply = history.length;
-    final cands = matching(history).where((l) => l.moves.length > ply).toList();
+    final cands = matching(history).where((c) => c.$2.length > ply).toList();
     if (cands.isNotEmpty) {
-      final total = cands.fold<double>(0, (s, l) => s + _weight(l));
+      final total = cands.fold<double>(0, (s, c) => s + _weight(c.$1));
       var r = _rnd.nextDouble() * total;
-      for (final l in cands) {
-        r -= _weight(l);
+      for (final c in cands) {
+        r -= _weight(c.$1);
         if (r <= 0) {
-          final m = moveFromSan(g, l.moves[ply]);
-          if (m != null) return BotChoice(m, l);
+          final m = moveFromSan(g, c.$2[ply]);
+          if (m != null) return BotChoice(m, c.$1);
         }
       }
-      final l = cands.last;
-      final m = moveFromSan(g, l.moves[ply]);
-      if (m != null) return BotChoice(m, l);
+      final c = cands.last;
+      final m = moveFromSan(g, c.$2[ply]);
+      if (m != null) return BotChoice(m, c.$1);
     }
     return BotChoice(_engineMove(g), null);
   }

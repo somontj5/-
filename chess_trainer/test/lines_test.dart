@@ -2,28 +2,55 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chess_trainer/data/lines.dart';
 
+void check(OpeningLine l, List<String> path, String label, List<String> bad) {
+  final g = ch.Chess();
+  for (var i = 0; i < path.length; i++) {
+    ch.Move? found;
+    for (final m in g.generate_moves()) {
+      if (normSan(g.move_to_san(m)) == normSan(path[i])) found = m;
+    }
+    if (found == null) {
+      bad.add('${l.id} $label: ход ${i + 1} ${path[i]}');
+      return;
+    }
+    g.make_move(found);
+  }
+  if (path.last.endsWith('#') && !g.in_checkmate) bad.add('${l.id} $label: нет мата');
+}
+
+void walk(OpeningLine l, TreeNode n, int ply, List<String> bad) {
+  if (l.isUserPly(ply) && n.kids.length > 1) {
+    bad.add('${l.id}: у вас несколько ходов на полуходе $ply: ${n.kids.keys}');
+  }
+  for (final k in n.kids.values) {
+    walk(l, k, ply + 1, bad);
+  }
+}
+
 void main() {
-  test('все линии легальны, ловушки с # кончаются матом', () {
+  test('все пути легальны, у вас один ход в каждой позиции', () {
     final bad = <String>[];
     for (final l in allLines) {
-      final g = ch.Chess();
-      var ok = true;
-      for (var i = 0; i < l.moves.length; i++) {
-        ch.Move? found;
-        for (final m in g.generate_moves()) {
-          if (normSan(g.move_to_san(m)) == normSan(l.moves[i])) found = m;
-        }
-        if (found == null) {
-          bad.add('${l.id}: ход ${i + 1} ${l.moves[i]}');
-          ok = false;
-          break;
-        }
-        g.move(found);
+      for (var i = 0; i < l.paths.length; i++) {
+        check(l, l.paths[i], i == 0 ? 'главный' : 'вариант $i', bad);
       }
-      if (ok && l.moves.last.endsWith('#') && !g.in_checkmate) {
-        bad.add('${l.id}: нет мата');
-      }
+      walk(l, l.tree, 0, bad);
     }
     expect(bad, isEmpty);
+  });
+
+  test('связи дебют → ловушки ссылаются на существующие линии', () {
+    final ids = allLines.map((l) => l.id).toSet();
+    for (final l in allLines) {
+      for (final p in l.parents) {
+        expect(ids.contains(p), isTrue, reason: '${l.id} -> $p');
+        final parent = allLines.firstWhere((x) => x.id == p);
+        expect(parent.kind, LineKind.opening);
+        expect(parent.side, l.side);
+      }
+    }
+    for (final t in allLines.where((l) => l.isTrap)) {
+      expect(t.theme, isNotNull, reason: t.id);
+    }
   });
 }

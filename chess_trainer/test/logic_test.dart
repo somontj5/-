@@ -4,57 +4,110 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:chess_trainer/data/lines.dart';
 import 'package:chess_trainer/logic/engine.dart';
 import 'package:chess_trainer/logic/progress.dart';
+import 'package:chess_trainer/logic/puzzles.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('ошибка и подсказка обнуляют серию, 3 чистых = выучено', () async {
+  test('подсказка/ошибка не дают серию, 3 чистых = выучено, открывает ловушки', () async {
     final p = Progress();
     await p.load();
-    p.recordClean('t_fool');
-    p.recordClean('t_fool');
-    expect(p.streakOf('t_fool'), 2);
-    p.recordFail('t_fool');
-    expect(p.streakOf('t_fool'), 0);
-    p.recordClean('t_fool');
-    p.recordHint('t_fool');
-    expect(p.streakOf('t_fool'), 0);
+    final t = allLines.firstWhere((l) => l.id == 't_legal');
+    expect(p.isUnlocked(t), isFalse);
+    p.recordPass('o_w_italian', mistakes: 0, hints: 0);
+    p.recordPass('o_w_italian', mistakes: 0, hints: 0);
+    expect(p.streakOf('o_w_italian'), 2);
+    expect(p.recordPass('o_w_italian', mistakes: 0, hints: 1), PassResult.hinted);
+    expect(p.streakOf('o_w_italian'), 0);
+    expect(p.recordPass('o_w_italian', mistakes: 2, hints: 0), PassResult.withMistakes);
     for (var i = 0; i < Progress.goal; i++) {
-      p.recordClean('t_fool');
+      p.recordPass('o_w_italian', mistakes: 0, hints: 0);
     }
-    expect(p.isLearned('t_fool'), isTrue);
+    expect(p.isLearned('o_w_italian'), isTrue);
+    expect(p.isUnlocked(t), isTrue);
+    expect(p.unlockedBy('o_w_italian').length >= 2, isTrue);
   });
 
-  test('бот ведёт в выученную ловушку и растёт разнообразие', () async {
+  test('интервальное повторение: 1, 3, 7 дней, провал возвращает на день', () async {
+    var now = DateTime(2025, 1, 1);
+    final p = Progress(clock: () => now);
+    await p.load();
+    for (var i = 0; i < Progress.goal; i++) {
+      p.recordPass('t_fool', mistakes: 0, hints: 0);
+    }
+    expect(p.isLearned('t_fool'), isTrue);
+    expect(p.isDue('t_fool'), isFalse);
+    now = now.add(const Duration(days: 1, hours: 1));
+    expect(p.isDue('t_fool'), isTrue);
+    p.recordPass('t_fool', mistakes: 0, hints: 0);
+    expect(p.isDue('t_fool'), isFalse);
+    expect(p.daysLeft('t_fool'), 3);
+    now = now.add(const Duration(days: 3, hours: 1));
+    p.recordPass('t_fool', mistakes: 0, hints: 0);
+    expect(p.daysLeft('t_fool'), 7);
+    now = now.add(const Duration(days: 7, hours: 1));
+    p.recordPass('t_fool', mistakes: 1, hints: 0);
+    expect(p.daysLeft('t_fool'), 1);
+  });
+
+  test('бот ведёт в выученную ловушку', () async {
     final p = Progress();
     await p.load();
     for (var i = 0; i < 3; i++) {
-      p.recordClean('t_scholar');
+      p.recordPass('t_scholar', mistakes: 0, hints: 0);
     }
     final bot = BotBrain(p, Side.white);
     expect(bot.pool.map((l) => l.id), ['t_scholar']);
-    // Бот чёрными отвечает ходами ловушки
     final g = ch.Chess();
     final hist = <String>[];
-    for (var i = 0; i < 6; i++) {
+    final line = allLines.firstWhere((l) => l.id == 't_scholar');
+    for (var i = 0; i < 4; i++) {
+      final cands = bot.matching(hist).where((c) => c.$2.length > hist.length);
       final m = i.isEven
-          ? moveFromSan(g, parsePgn('1.e4 e5 2.Bc4 Nc6 3.Qh5 Nf6')[i])!
+          ? moveFromSan(g, cands.first.$2[hist.length])!
           : bot.choose(g, hist).move;
       hist.add(normSan(g.move_to_san(m)));
       g.make_move(m);
     }
-    expect(hist, ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6']);
-    // выучили больше — пул шире
-    for (var i = 0; i < 3; i++) {
-      p.recordClean('t_legal');
-      p.recordClean('o_w_ruy');
-    }
-    expect(bot.pool.length, 3);
-    // вне книги бот играет легальный ход
+    // партия идёт по главному или боковому пути ловушки
+    expect(
+        line.paths.any((p) =>
+            [for (var i = 0; i < 4; i++) normSan(p[i])].join(' ') == hist.join(' ')),
+        isTrue);
     final g2 = ch.Chess();
     g2.move('h4');
     final c = bot.choose(g2, ['h4']);
-    expect(c.line, isNull);
     expect(g2.generate_moves().any((m) => m.from == c.move.from && m.to == c.move.to), isTrue);
+  });
+
+  test('задачи: рейтинг подстраивается, нерешённые возвращаются 1/3/7 дней', () async {
+    var now = DateTime(2025, 1, 1);
+    final s = PuzzleStore(clock: () => now);
+    await s.load(text: '''a|rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2|g1f3 b8c6 f1c4|1500|other
+b|rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2|g1f3 b8c6 f1c4|900|mate''');
+    expect(s.all.length, 2);
+    final a = s.all[0], b = s.all[1];
+    s.record(a, ok: true);
+    expect(s.rating > 1000, isTrue);
+    final r = s.rating;
+    s.record(b, ok: false);
+    expect(s.rating < r, isTrue);
+    expect(s.dueCount, 0);
+    now = now.add(const Duration(days: 1, hours: 1));
+    expect(s.dueCount, 1);
+    expect(s.next()!.id, 'b');
+    s.record(b, ok: false); // повторная ошибка — реже
+    now = now.add(const Duration(days: 2));
+    expect(s.dueCount, 0);
+    now = now.add(const Duration(days: 2));
+    expect(s.dueCount, 1);
+    s.record(b, ok: true);
+    expect(s.dueCount, 0);
+  });
+
+  test('moveFromUci находит ход', () {
+    final g = ch.Chess();
+    final m = moveFromUci(g, 'e2e4')!;
+    expect(m.toAlgebraic, 'e4');
   });
 }

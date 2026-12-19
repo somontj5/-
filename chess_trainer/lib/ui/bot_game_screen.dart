@@ -151,13 +151,15 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
       status = 'Ваш ход.';
     }
     for (final l in allLines) {
-      if (l.side == widget.side &&
-          l.moves.length == history.length &&
-          List.generate(l.moves.length, (i) => normSan(l.moves[i]))
-              .toString() ==
-              history.toString()) {
-        reached = l;
-        status = '${l.isTrap ? 'Ловушка' : 'Дебют'} «${l.title}» разыграна до конца! $status';
+      if (l.side != widget.side || !progress.isUnlocked(l)) continue;
+      for (final path in l.paths) {
+        if (path.length == history.length &&
+            List.generate(path.length, (i) => normSan(path[i])).join(' ') ==
+                history.join(' ')) {
+          reached = l;
+          status =
+              '${l.isTrap ? 'Ловушка' : 'Дебют'} «${l.title}» разыграна до конца! $status';
+        }
       }
     }
   }

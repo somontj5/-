@@ -5,7 +5,9 @@ import '../data/lines.dart';
 import '../logic/engine.dart';
 import '../main.dart' show progress;
 import '../logic/progress.dart';
+import '../logic/puzzles.dart';
 import 'board.dart';
+import 'puzzle_screen.dart';
 
 /// Карточка линии: разбор по шагам и кнопка тренировки.
 class LineScreen extends StatefulWidget {
@@ -18,11 +20,12 @@ class LineScreen extends StatefulWidget {
 
 class _LineScreenState extends State<LineScreen> {
   int _step = 0;
+  int _path = 0;
 
   ch.Chess _at(int n) {
     final g = ch.Chess();
     for (var i = 0; i < n; i++) {
-      final m = moveFromSan(g, widget.line.moves[i]);
+      final m = moveFromSan(g, widget.line.paths[_path][i]);
       if (m != null) g.make_move(m);
     }
     return g;
@@ -30,24 +33,26 @@ class _LineScreenState extends State<LineScreen> {
 
   String _label(int ply) {
     final n = ply ~/ 2 + 1;
-    return ply.isEven ? '$n. ${widget.line.moves[ply]}' : '$n... ${widget.line.moves[ply]}';
+    final mv = widget.line.paths[_path][ply];
+    return ply.isEven ? '$n. $mv' : '$n... $mv';
   }
 
   @override
   Widget build(BuildContext context) {
     final l = widget.line;
+    final mv = l.paths[_path];
     final g = _at(_step);
     final last = <String>{};
     if (_step > 0) {
       final g2 = _at(_step - 1);
-      final m = moveFromSan(g2, l.moves[_step - 1]);
+      final m = moveFromSan(g2, l.paths[_path][_step - 1]);
       if (m != null) {
         last
           ..add(m.fromAlgebraic)
           ..add(m.toAlgebraic);
       }
     }
-    final note = _step > 0 ? l.noteAt(_step - 1) : null;
+    final note = _step > 0 && _path == 0 ? l.noteAt(_step - 1) : null;
     return Scaffold(
       appBar: AppBar(title: Text(l.title)),
       body: ListView(
@@ -59,6 +64,21 @@ class _LineScreenState extends State<LineScreen> {
             lastMove: last,
             onTap: (_) {},
           ),
+          if (l.paths.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(spacing: 6, children: [
+                for (var i = 0; i < l.paths.length; i++)
+                  ChoiceChip(
+                    label: Text(i == 0 ? 'Главный путь' : 'Боковой ответ $i'),
+                    selected: _path == i,
+                    onSelected: (_) => setState(() {
+                      _path = i;
+                      _step = 0;
+                    }),
+                  ),
+              ]),
+            ),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -75,11 +95,11 @@ class _LineScreenState extends State<LineScreen> {
                     style: Theme.of(context).textTheme.titleMedium),
               ),
               IconButton.filledTonal(
-                  onPressed: _step < l.moves.length ? () => setState(() => _step++) : null,
+                  onPressed: _step < mv.length ? () => setState(() => _step++) : null,
                   icon: const Icon(Icons.chevron_right)),
               IconButton.filledTonal(
-                  onPressed: _step < l.moves.length
-                      ? () => setState(() => _step = l.moves.length)
+                  onPressed: _step < mv.length
+                      ? () => setState(() => _step = mv.length)
                       : null,
                   icon: const Icon(Icons.last_page)),
             ],
@@ -97,7 +117,7 @@ class _LineScreenState extends State<LineScreen> {
           ],
           const SizedBox(height: 10),
           Wrap(spacing: 4, runSpacing: 2, children: [
-            for (var i = 0; i < l.moves.length; i++)
+            for (var i = 0; i < mv.length; i++)
               ChoiceChip(
                 label: Text(_label(i)),
                 selected: _step == i + 1,
@@ -107,12 +127,23 @@ class _LineScreenState extends State<LineScreen> {
           const SizedBox(height: 16),
           ListenableBuilder(
             listenable: progress,
-            builder: (_, __) => Text(
-              progress.isLearned(l.id)
-                  ? 'Выучено. Серия: ${progress.streakOf(l.id)}'
-                  : 'Серия чистых проходов: ${progress.streakOf(l.id)} из ${Progress.goal}',
-              textAlign: TextAlign.center,
-            ),
+            builder: (_, __) => Column(children: [
+              Text(
+                progress.isLearned(l.id)
+                    ? 'Выучено. ${progress.isDue(l.id) ? 'Пора повторить!' : 'Повтор через ${progress.daysLeft(l.id)} дн.'}'
+                    : 'Серия чистых проходов: ${progress.streakOf(l.id)} из ${Progress.goal}',
+                textAlign: TextAlign.center,
+              ),
+              if (!l.isTrap && progress.unlockedBy(l.id).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Открывает ловушки: ${progress.unlockedBy(l.id).map((t) => t.title).join(', ')}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontStyle: FontStyle.italic),
+                  ),
+                ),
+            ]),
           ),
           const SizedBox(height: 8),
           FilledButton.icon(
@@ -121,13 +152,23 @@ class _LineScreenState extends State<LineScreen> {
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => TrainScreen(line: l))),
           ),
+          if (l.theme != null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.extension),
+              label: Text('Задачи по теме: ${puzzleThemes[l.theme]}'),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => PuzzleScreen(theme: l.theme))),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// Тренировка: повторить линию с нуля. Ошибка или подсказка — начать заново.
+/// Тренировка: линия идёт до конца. Ошибка — «неверно, ещё раз», подсказка —
+/// один ход стрелкой, но проход тогда не засчитывается.
 class TrainScreen extends StatefulWidget {
   final OpeningLine line;
   const TrainScreen({super.key, required this.line});
@@ -145,9 +186,13 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
   String message = '';
   Color messageColor = Colors.black87;
   Set<String> last = {};
-  Set<String> hint = {};
+  List<String>? arrow;
   String? errorSq;
-  int attempt = 1;
+  int attempt = 0;
+  int mistakes = 0;
+  int hints = 0;
+  late List<String> path;
+  int _gen = 0; // отменяет отложенные действия при перезапуске
 
   OpeningLine get line => widget.line;
 
@@ -157,113 +202,139 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
   @override
   void initState() {
     super.initState();
-    _restart(first: true);
+    _restart();
   }
 
-  void _restart({bool first = false}) {
+  void _restart() {
+    _gen++;
+    // каждый новый проход идёт по другому ответу соперника
+    path = line.paths[(progress.of(line.id).runs + attempt) % line.paths.length];
+    attempt++;
     game = ch.Chess();
     ply = 0;
     busy = false;
     finished = false;
     last = {};
-    hint = {};
+    arrow = null;
     errorSq = null;
     selected = null;
     targets = {};
-    if (!first) attempt++;
-    message = 'Попытка $attempt. Играйте ${line.side == Side.white ? 'белыми' : 'чёрными'} по памяти.';
+    mistakes = 0;
+    hints = 0;
+    final branch = path == line.moves ? '' : ' (боковой ответ соперника)';
+    message =
+        'Играйте ${line.side == Side.white ? 'белыми' : 'чёрными'} по памяти$branch.';
     messageColor = Colors.black87;
-    if (!first && mounted) setState(() {});
+    if (mounted) setState(() {});
     _autoPlay();
   }
 
-  /// Ходы соперника играются автоматически.
   Future<void> _autoPlay() async {
-    while (mounted && ply < line.moves.length && !line.isUserPly(ply)) {
+    final g = _gen;
+    while (mounted && g == _gen && ply < path.length && !line.isUserPly(ply)) {
       busy = true;
       if (mounted) setState(() {});
       await Future.delayed(const Duration(milliseconds: 450));
-      if (!mounted) return;
-      _apply(line.moves[ply]);
+      if (!mounted || g != _gen) return;
+      final m = moveFromSan(game, path[ply]);
+      if (m == null) return;
+      last = {m.fromAlgebraic, m.toAlgebraic};
+      game.make_move(m);
+      ply++;
     }
+    if (!mounted || g != _gen) return;
     busy = false;
-    if (ply >= line.moves.length) {
+    if (ply >= path.length) {
       _complete();
-    } else if (mounted) {
+    } else {
       setState(() {});
     }
-  }
-
-  void _apply(String san) {
-    final m = moveFromSan(game, san);
-    if (m == null) return;
-    last = {m.fromAlgebraic, m.toAlgebraic};
-    game.make_move(m);
-    ply++;
-    if (mounted) setState(() {});
   }
 
   @override
   void onUserMove(ch.Move move) {
-    final want = normSan(line.moves[ply]);
     final got = normSan(game.move_to_san(move));
-    if (got == want) {
+    if (got == normSan(path[ply])) {
       last = {move.fromAlgebraic, move.toAlgebraic};
-      hint = {};
+      arrow = null;
+      errorSq = null;
       game.make_move(move);
       ply++;
+      message = 'Верно.';
+      messageColor = Colors.green.shade800;
       setState(() {});
-      if (ply >= line.moves.length) {
+      if (ply >= path.length) {
         _complete();
       } else {
         _autoPlay();
       }
     } else {
-      _fail(move, line.moves[ply]);
+      mistakes++;
+      final g = _gen;
+      setState(() {
+        errorSq = move.toAlgebraic;
+        message = 'Неверно, попробуйте ещё.';
+        messageColor = Colors.red.shade700;
+      });
+      Future.delayed(const Duration(milliseconds: 900), () {
+        if (mounted && g == _gen) setState(() => errorSq = null);
+      });
     }
   }
 
-  Future<void> _fail(ch.Move move, String correct) async {
-    progress.recordFail(line.id);
-    final right = moveFromSan(game, correct);
-    setState(() {
-      busy = true;
-      errorSq = move.toAlgebraic;
-      hint = right == null ? {} : {right.fromAlgebraic, right.toAlgebraic};
-      message = 'Ошибка. Нужно было $correct. Начинаем заново с нуля.';
-      messageColor = Colors.red.shade700;
-    });
-    await Future.delayed(const Duration(milliseconds: 2600));
-    if (mounted) _restart();
-  }
-
-  Future<void> _useHint() async {
+  void _useHint() {
     if (!canMove) return;
-    final right = moveFromSan(game, line.moves[ply]);
+    final right = moveFromSan(game, path[ply]);
     if (right == null) return;
-    progress.recordHint(line.id);
+    hints++;
     setState(() {
-      busy = true;
-      hint = {right.fromAlgebraic, right.toAlgebraic};
-      message = 'Подсказка: ${line.moves[ply]}. Подсказка сбрасывает серию — заново с нуля.';
+      arrow = [right.fromAlgebraic, right.toAlgebraic];
+      message = 'Подсказка показывает один ход. Сделайте его и продолжайте сами. '
+          'Проход с подсказкой не засчитывается.';
       messageColor = Colors.blue.shade800;
     });
-    await Future.delayed(const Duration(milliseconds: 2600));
-    if (mounted) _restart();
   }
 
   void _complete() {
     if (finished) return;
-    progress.recordClean(line.id);
-    final s = progress.streakOf(line.id);
+    final res =
+        progress.recordPass(line.id, mistakes: mistakes, hints: hints);
     finished = true;
     busy = false;
-    final learned = progress.isLearned(line.id);
-    message = learned
-        ? 'Линия выучена! Серия $s. ${line.outcome}'
-        : 'Чистый проход! Серия $s из ${Progress.goal}. ${line.outcome}';
-    messageColor = Colors.green.shade800;
+    arrow = null;
+    final s = progress.streakOf(line.id);
+    switch (res) {
+      case PassResult.clean:
+        final unlocked = line.isTrap
+            ? <OpeningLine>[]
+            : progress.unlockedBy(line.id);
+        message = progress.isLearned(line.id)
+            ? 'Линия выучена! ${line.outcome}'
+            : 'Чистый проход! Серия $s из ${Progress.goal}. ${line.outcome}';
+        if (progress.isLearned(line.id) && progress.of(line.id).cleanTotal == Progress.goal && unlocked.isNotEmpty) {
+          message += '\nОткрыты ловушки: ${unlocked.map((t) => t.title).join(', ')}.';
+        }
+        messageColor = Colors.green.shade800;
+      case PassResult.withMistakes:
+        message = 'Линия дойдена, но были ошибки ($mistakes). Проход не чистый — '
+            'пройдём ещё раз.';
+        messageColor = Colors.orange.shade800;
+        _again();
+      case PassResult.hinted:
+        message = 'Линия дойдена с подсказками. Проход не засчитан — '
+            'пройдём ещё раз, пока не получится чисто.';
+        messageColor = Colors.orange.shade800;
+        _again();
+    }
     if (mounted) setState(() {});
+  }
+
+  /// Не чистый проход — идём по кругу.
+  void _again() {
+    final g = _gen;
+    Future.delayed(const Duration(milliseconds: 3200), () {
+      if (mounted && g == _gen && finished) _restart();
+    });
   }
 
   @override
@@ -280,16 +351,19 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
             selected: selected,
             targets: targets,
             lastMove: last,
-            hint: hint,
+            arrow: arrow,
             error: errorSq,
             onTap: handleTap,
           ),
           const SizedBox(height: 10),
           Card(
-            color: messageColor == Colors.black87 ? null : messageColor.withValues(alpha: 0.1),
+            color: messageColor == Colors.black87
+                ? null
+                : messageColor.withValues(alpha: 0.1),
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(message, style: TextStyle(color: messageColor, fontSize: 16)),
+              child: Text(message,
+                  style: TextStyle(color: messageColor, fontSize: 16)),
             ),
           ),
           if (note != null) Text(note),
@@ -302,7 +376,9 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
                 children: [
                   for (var i = 0; i < Progress.goal; i++)
                     Icon(
-                      i < progress.streakOf(line.id) ? Icons.star : Icons.star_border,
+                      i < progress.streakOf(line.id)
+                          ? Icons.star
+                          : Icons.star_border,
                       color: Colors.amber.shade700,
                       size: 30,
                     ),
@@ -322,11 +398,9 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: finished
-                      ? _restart
-                      : null,
+                  onPressed: _restart,
                   icon: const Icon(Icons.replay),
-                  label: Text(finished ? 'Ещё раз' : 'Заново'),
+                  label: const Text('Заново'),
                 ),
               ),
             ],

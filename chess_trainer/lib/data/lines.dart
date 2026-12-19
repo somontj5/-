@@ -3,9 +3,19 @@
 /// В ловушках пользователь — тот, кто её ставит, а соперник идёт на приманку.
 library;
 
+import 'extras.dart';
+
 enum LineKind { opening, trap }
 
 enum Side { white, black }
+
+class TreeNode {
+  final String san;
+  final int ply;
+  bool isMain;
+  final Map<String, TreeNode> kids = {};
+  TreeNode(this.san, this.ply, {this.isMain = false});
+}
 
 class OpeningLine {
   final String id;
@@ -25,6 +35,41 @@ class OpeningLine {
       : moves = parsePgn(pgn);
 
   bool get isTrap => kind == LineKind.trap;
+
+  List<String> get variationTexts => kVariations[id] ?? const [];
+  List<String> get parents => kParents[id] ?? const [];
+  String? get theme => kThemes[id];
+
+  /// Все пути: главный и боковые ответы соперника.
+  late final List<List<String>> paths = _buildPaths();
+
+  /// Дерево ходов: у соперника может быть несколько ответов, у вас — один.
+  late final TreeNode tree = _buildTree();
+
+  List<List<String>> _buildPaths() {
+    final res = <List<String>>[moves];
+    for (final v in variationTexts) {
+      final m = RegExp(r'^(\d+)(\.\.\.|\.)').firstMatch(v.trim());
+      if (m == null) continue;
+      final n = int.parse(m.group(1)!);
+      final ply = (n - 1) * 2 + (m.group(2) == '...' ? 1 : 0);
+      res.add([...moves.take(ply), ...parsePgn(v)]);
+    }
+    return res;
+  }
+
+  TreeNode _buildTree() {
+    final root = TreeNode('', -1, isMain: true);
+    for (var i = 0; i < paths.length; i++) {
+      var cur = root;
+      for (var j = 0; j < paths[i].length; j++) {
+        final key = normSan(paths[i][j]);
+        cur = cur.kids.putIfAbsent(
+            key, () => TreeNode(paths[i][j], j, isMain: i == 0));
+      }
+    }
+    return root;
+  }
 
   bool isUserPly(int ply) => (ply % 2 == 0) == (side == Side.white);
 
@@ -244,4 +289,48 @@ final List<OpeningLine> allLines = [
       '1.e4 d5 2.exd5 Qxd5 3.Nc3 Qa5 4.d4 Nf6 5.Nf3 c6 6.Bc4 Bf5 7.Bd2 e6 8.Qe2 Bb4',
       'Чёрные сразу снимают пешку e4 и выводят ферзя.',
       outcome: 'Развитая позиция без слабостей.'),
+
+  // ───── новые линии для связки «дебют → ловушки» ─────
+  OpeningLine('t_friedliver', 'Жареная печень (Fried Liver)', _t, _w,
+      '1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Nxd5 6.Nxf7 Kxf7 7.Qf3+ Ke6 8.Nc3 Nb4 9.Qe4 c6 10.a3 Na6 11.d4',
+      'Белые жертвуют коня на f7 и гонят короля на открытую доску. Чёрным нужно точно защищаться.',
+      outcome: 'Опасная атака на короле в центре.',
+      notes: {'6.': 'Жертва коня: король вынужден взять.', '7.': 'Шах ферзём: король идёт в центр.'}),
+  OpeningLine('t_traxler', 'Контратака Тракслера', _t, _b,
+      '1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 Bc5 5.Nxf7 Bxf2+ 6.Kxf2 Nxe4+ 7.Ke1 Qh4+ 8.g3 Nxg3 9.Nxh8 Nxh1',
+      'Чёрные отвечают на 4.Ng5 жертвой слона на f2. Белые берут материал, но король попадает под сильную атаку.',
+      outcome: 'Чёрные забирают ладью h1 с сильной атакой.',
+      notes: {'5...': 'Жертва слона: король вынужден выйти.', '7...': 'Шах ферзём с темпом.'}),
+  OpeningLine('o_w_vs_petrov', 'Против защиты Петрова', _o, _w,
+      '1.e4 e5 2.Nf3 Nf6 3.Nxe5 d6 4.Nf3 Nxe4 5.d4 d5 6.Bd3 Nc6 7.O-O Be7 8.c4',
+      'Главная линия: после 3.Nxe5 d6 4.Nf3 Nxe4 5.d4 белые получают лёгкое преимущество.',
+      outcome: 'Давление в центре, у белых ловушки на связке по линии e.'),
+  OpeningLine('o_w_vs_caro', 'Против Каро-Канн', _o, _w,
+      '1.e4 c6 2.d4 d5 3.Nc3 dxe4 4.Nxe4 Bf5 5.Ng3 Bg6 6.h4 h6 7.Nf3 Nd7 8.h5 Bh7 9.Bd3 Bxd3 10.Qxd3 e6 11.Bf4',
+      'Классический вариант с ходом h4: белые получают активную игру.',
+      outcome: 'Белые развиты лучше, в Каро-Канн бывают острые ловушки.'),
+  OpeningLine('o_w_vs_philidor', 'Против защиты Филидора', _o, _w,
+      '1.e4 e5 2.Nf3 d6 3.d4 exd4 4.Nxd4 Nf6 5.Nc3 Be7 6.Be2 O-O 7.O-O Re8 8.f4 Bf8 9.Bf3',
+      'Белые занимают центр и получают больше пространства.',
+      outcome: 'Пространство в центре; тут встречаются мат Легаля и партия в опере.'),
+  OpeningLine('o_b_italian', 'Итальянская партия за чёрных', _o, _b,
+      '1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.c3 Nf6 5.d3 d6 6.O-O O-O 7.Re1 a6 8.Bb3 Ba7',
+      'Симметричная схема: слон c5, затем d6 и рокировка. Слон отходит на a7.',
+      outcome: 'Здоровая позиция. Здесь живёт ловушка Блэкберна.'),
+  OpeningLine('o_b_twoknights', 'Защита двух коней', _o, _b,
+      '1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng5 d5 5.exd5 Na5 6.Bb5+ c6 7.dxc6 bxc6 8.Be2 h6 9.Nf3 e4 10.Ne5 Bd6',
+      'Чёрные идут на жертву пешки ради быстрого развития и атаки.',
+      outcome: 'Две ловушки: жертва на f7 и контратака Тракслера.'),
+  OpeningLine('o_b_ruy', 'Испанская партия за чёрных (Брейер)', _o, _b,
+      '1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 Nf6 5.O-O Be7 6.Re1 b5 7.Bb3 d6 8.c3 O-O 9.h3 Nb8 10.d4 Nbd7',
+      'Конь возвращается на b8, чтобы выйти на лучшее поле d7.',
+      outcome: 'Одна из самых надёжных систем. Ковчег Ноя ждёт после ...a6.'),
+  OpeningLine('o_b_qgd', 'Отказанный ферзевый гамбит', _o, _b,
+      '1.d4 d5 2.c4 e6 3.Nc3 Nf6 4.Bg5 Be7 5.e3 O-O 6.Nf3 h6 7.Bh4 b6',
+      'Классическая система Тартаковера: чёрные играют b6 и Bb7.',
+      outcome: 'Надёжная позиция. В ней живёт ловушка «Слон».'),
+  OpeningLine('o_b_budapest', 'Гамбит Будапешт', _o, _b,
+      '1.d4 Nf6 2.c4 e5 3.dxe5 Ng4 4.Bf4 Nc6 5.Nf3 Bb4+ 6.Nbd2 Qe7 7.e3 Ngxe5 8.Nxe5 Nxe5 9.Be2 O-O',
+      'Чёрные отдают пешку ради быстрого развития и атаки на белого короля.',
+      outcome: 'Активная игра; рядом ловушка Кининжера.'),
 ];

@@ -19,6 +19,7 @@ class BoardView extends StatelessWidget {
   final Set<String> lastMove;
   final Set<String> hint;
   final String? error;
+  final List<String>? arrow; // [откуда, куда]
   final void Function(String square) onTap;
 
   const BoardView({
@@ -31,6 +32,7 @@ class BoardView extends StatelessWidget {
     this.lastMove = const {},
     this.hint = const {},
     this.error,
+    this.arrow,
   });
 
   @override
@@ -41,15 +43,25 @@ class BoardView extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border.all(color: const Color(0xFF3E5A2B), width: 2),
         ),
-        child: Column(
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            for (var r = 0; r < 8; r++)
-              Expanded(
-                child: Row(
-                  children: [
-                    for (var c = 0; c < 8; c++) Expanded(child: _square(r, c)),
-                  ],
-                ),
+            Column(
+              children: [
+                for (var r = 0; r < 8; r++)
+                  Expanded(
+                    child: Row(
+                      children: [
+                        for (var c = 0; c < 8; c++)
+                          Expanded(child: _square(r, c)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            if (arrow != null)
+              IgnorePointer(
+                child: CustomPaint(painter: _ArrowPainter(arrow!, flipped)),
               ),
           ],
         ),
@@ -164,4 +176,46 @@ mixin BoardTapper<T extends StatefulWidget> on State<T> {
       });
     }
   }
+}
+
+class _ArrowPainter extends CustomPainter {
+  final List<String> a;
+  final bool flipped;
+  _ArrowPainter(this.a, this.flipped);
+
+  Offset _c(String sq, double cell) {
+    final f = 'abcdefgh'.indexOf(sq[0]);
+    final r = int.parse(sq[1]) - 1;
+    final col = flipped ? 7 - f : f;
+    final row = flipped ? r : 7 - r;
+    return Offset((col + 0.5) * cell, (row + 0.5) * cell);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / 8;
+    final p1 = _c(a[0], cell), p2 = _c(a[1], cell);
+    final d = p2 - p1;
+    final len = d.distance;
+    if (len == 0) return;
+    final u = d / len;
+    final n = Offset(-u.dy, u.dx);
+    final w = cell * 0.13, head = cell * 0.42;
+    final tip = p2 - u * (cell * 0.12);
+    final base = tip - u * head;
+    final path = Path()
+      ..moveTo(p1.dx + n.dx * w, p1.dy + n.dy * w)
+      ..lineTo(base.dx + n.dx * w, base.dy + n.dy * w)
+      ..lineTo(base.dx + n.dx * w * 2.3, base.dy + n.dy * w * 2.3)
+      ..lineTo(tip.dx, tip.dy)
+      ..lineTo(base.dx - n.dx * w * 2.3, base.dy - n.dy * w * 2.3)
+      ..lineTo(base.dx - n.dx * w, base.dy - n.dy * w)
+      ..lineTo(p1.dx - n.dx * w, p1.dy - n.dy * w)
+      ..close();
+    canvas.drawPath(path, Paint()..color = const Color(0xCC1565C0));
+  }
+
+  @override
+  bool shouldRepaint(covariant _ArrowPainter o) =>
+      o.a[0] != a[0] || o.a[1] != a[1] || o.flipped != flipped;
 }
