@@ -59,15 +59,35 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
     return Scaffold(
       body: SafeArea(child: pages[_tab]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.bolt), label: 'Ловушки'),
-          NavigationDestination(icon: Icon(Icons.menu_book), label: 'Дебюты'),
-          NavigationDestination(icon: Icon(Icons.extension), label: 'Задачи'),
-          NavigationDestination(icon: Icon(Icons.smart_toy), label: 'Бот'),
-        ],
+      bottomNavigationBar: ListenableBuilder(
+        listenable: Listenable.merge([progress, puzzles]),
+        builder: (context, _) {
+          int due(LineKind k) =>
+              progress.dueLines.where((l) => l.kind == k).length;
+          Widget icon(IconData i, int n) => n > 0
+              ? Badge(
+                  label: Text('$n'),
+                  backgroundColor: C.gold,
+                  textColor: const Color(0xFF21201D),
+                  child: Icon(i))
+              : Icon(i);
+          return NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: [
+              NavigationDestination(
+                  icon: icon(Icons.bolt, due(LineKind.trap)), label: 'Ловушки'),
+              NavigationDestination(
+                  icon: icon(Icons.menu_book, due(LineKind.opening)),
+                  label: 'Дебюты'),
+              NavigationDestination(
+                  icon: icon(Icons.extension, puzzles.dueCount),
+                  label: 'Задачи'),
+              const NavigationDestination(
+                  icon: Icon(Icons.smart_toy), label: 'Бот'),
+            ],
+          );
+        },
       ),
     );
   }
@@ -113,6 +133,15 @@ class LineList extends StatelessWidget {
                       child: Text('Пора повторить: $due',
                           style: const TextStyle(
                               color: C.gold, fontWeight: FontWeight.w800))),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => TrainScreen(
+                            line: progress.dueLines
+                                .firstWhere((l) => l.kind == kind)))),
+                    child: const Text('Повторить',
+                        style: TextStyle(
+                            color: C.gold, fontWeight: FontWeight.w900)),
+                  ),
                 ]),
               ),
             ],

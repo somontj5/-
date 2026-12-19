@@ -1,5 +1,6 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../logic/puzzles.dart';
 import '../main.dart' show puzzles;
@@ -17,49 +18,78 @@ class PuzzleHome extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
           children: [
-            const Text('Задачи',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+            const Text(
+              'Задачи',
+              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
+            ),
             const SizedBox(height: 10),
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                  color: C.surface, borderRadius: BorderRadius.circular(12)),
-              child: Row(children: [
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('ВАШ РЕЙТИНГ',
-                      style: TextStyle(
-                          fontSize: 11,
-                          letterSpacing: 1.2,
-                          color: C.sub,
-                          fontWeight: FontWeight.w800)),
-                  Text('${puzzles.shownRating}',
-                      style: const TextStyle(
-                          fontSize: 42,
-                          height: 1.1,
-                          fontWeight: FontWeight.w900,
-                          color: C.green)),
-                ]),
-                const Spacer(),
-                _stat('${puzzles.solvedTotal}', 'решено', C.green),
-                const SizedBox(width: 18),
-                _stat('${puzzles.failedTotal}', 'ошибок', C.red),
-              ]),
+                color: C.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'РЕЙТИНГ',
+                            style: TextStyle(
+                              fontSize: 11,
+                              letterSpacing: 1.2,
+                              color: C.sub,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            '${puzzles.shownRating}',
+                            style: const TextStyle(
+                              fontSize: 42,
+                              height: 1.1,
+                              fontWeight: FontWeight.w900,
+                              color: C.green,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _stat('${puzzles.solvedTotal}', 'решено', C.green),
+                  const SizedBox(width: 14),
+                  _stat('${puzzles.failedTotal}', 'ошибок', C.red),
+                ],
+              ),
             ),
             if (puzzles.dueCount > 0) ...[
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                    color: C.gold.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10)),
-                child: Row(children: [
-                  const Icon(Icons.history, color: C.gold),
-                  const SizedBox(width: 10),
-                  Expanded(
-                      child: Text('Вернулись нерешённые: ${puzzles.dueCount}',
-                          style: const TextStyle(
-                              color: C.gold, fontWeight: FontWeight.w800))),
-                ]),
+                  color: C.gold.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.history, color: C.gold),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Вернулись нерешённые: ${puzzles.dueCount}',
+                        style: const TextStyle(
+                          color: C.gold,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
             const SizedBox(height: 14),
@@ -70,19 +100,27 @@ class PuzzleHome extends StatelessWidget {
             ),
             const Padding(
               padding: EdgeInsets.only(top: 22, bottom: 8),
-              child: Text('ПО ТЕМАМ',
-                  style: TextStyle(
-                      fontSize: 12,
-                      letterSpacing: 1.2,
-                      fontWeight: FontWeight.w800,
-                      color: C.sub)),
+              child: Text(
+                'ПО ТЕМАМ',
+                style: TextStyle(
+                  fontSize: 12,
+                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w800,
+                  color: C.sub,
+                ),
+              ),
             ),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final e in puzzleThemes.entries)
-                ActionChip(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final e in puzzleThemes.entries)
+                  ActionChip(
                     label: Text(e.value),
-                    onPressed: () => _open(context, e.key)),
-            ]),
+                    onPressed: () => _open(context, e.key),
+                  ),
+              ],
+            ),
             const SizedBox(height: 16),
             const Text(
               'Решили — следующие задачи сложнее, ошиблись — легче. '
@@ -96,14 +134,19 @@ class PuzzleHome extends StatelessWidget {
     );
   }
 
-  Widget _stat(String n, String l, Color c) => Column(children: [
-        Text(n,
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: c)),
-        Text(l, style: const TextStyle(fontSize: 11, color: C.sub)),
-      ]);
+  Widget _stat(String n, String l, Color c) => Column(
+    children: [
+      Text(
+        n,
+        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: c),
+      ),
+      Text(l, style: const TextStyle(fontSize: 11, color: C.sub)),
+    ],
+  );
 
-  void _open(BuildContext c, String? theme) => Navigator.of(c)
-      .push(MaterialPageRoute(builder: (_) => PuzzleScreen(theme: theme)));
+  void _open(BuildContext c, String? theme) => Navigator.of(
+    c,
+  ).push(MaterialPageRoute(builder: (_) => PuzzleScreen(theme: theme)));
 }
 
 class PuzzleScreen extends StatefulWidget {
@@ -168,7 +211,8 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
     Future.delayed(const Duration(milliseconds: 600), () {
       if (!mounted || g != _gen) return;
       _opp();
-      message = 'Ваш ход: найдите лучшее продолжение. '
+      message =
+          'Ваш ход: найдите лучшее продолжение. '
           '(${userIsWhite ? 'белые' : 'чёрные'})';
       busy = false;
       setState(() {});
@@ -187,17 +231,20 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
   void onUserMove(ch.Move move) {
     final pz = p!;
     final want = moveFromUci(game, pz.moves[idx]);
-    final ok = want != null &&
+    final ok =
+        want != null &&
             move.from == want.from &&
             move.to == want.to &&
             move.promotion == want.promotion ||
         _isMate(move);
     if (!ok) {
+      HapticFeedback.heavyImpact();
       failedNow = true;
       done = true;
       arrow = want == null ? null : [want.fromAlgebraic, want.toAlgebraic];
       errorSq = move.toAlgebraic;
-      message = 'Неверно. Правильный ход показан стрелкой. Эта задача вернётся '
+      message =
+          'Неверно. Правильный ход показан стрелкой. Эта задача вернётся '
           'завтра.';
       messageColor = Colors.red.shade700;
       puzzles.record(pz, ok: false);
@@ -236,8 +283,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
     busy = false;
     final before = puzzles.shownRating;
     puzzles.record(p!, ok: true);
-    message =
-        'Решено! Рейтинг $before → ${puzzles.shownRating}.';
+    message = 'Решено! Рейтинг $before → ${puzzles.shownRating}.';
     messageColor = Colors.green.shade800;
     setState(() {});
   }
@@ -246,13 +292,24 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.theme == null
-            ? 'Задачи'
-            : 'Задачи: ${puzzleThemes[widget.theme]}'),
+        title: Text(
+          widget.theme == null
+              ? 'Задачи'
+              : 'Задачи: ${puzzleThemes[widget.theme]}',
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 16),
-            child: Center(child: Text('${puzzles.shownRating}', style: const TextStyle(fontWeight: FontWeight.w900, color: C.green, fontSize: 17))),
+            child: Center(
+              child: Text(
+                '${puzzles.shownRating}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: C.green,
+                  fontSize: 17,
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -271,12 +328,13 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
           ),
           const SizedBox(height: 10),
           MessagePanel(
-              text: message,
-              color: messageColor == Colors.black87
-                  ? C.sub
-                  : messageColor == Colors.red.shade700
-                      ? C.red
-                      : C.green),
+            text: message,
+            color: messageColor == Colors.black87
+                ? C.sub
+                : messageColor == Colors.red.shade700
+                ? C.red
+                : C.green,
+          ),
           const SizedBox(height: 12),
           ChunkyButton(
             icon: Icons.skip_next_rounded,

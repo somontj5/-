@@ -1,5 +1,6 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/lines.dart';
 import '../logic/engine.dart';
@@ -271,6 +272,7 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
       errorSq = null;
       game.make_move(move);
       ply++;
+      HapticFeedback.selectionClick();
       message = 'Верно.';
       messageColor = Colors.green.shade800;
       setState(() {});
@@ -281,6 +283,7 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
       }
     } else {
       mistakes++;
+      HapticFeedback.heavyImpact();
       final g = _gen;
       setState(() {
         errorSq = move.toAlgebraic;
