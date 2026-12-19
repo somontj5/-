@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -77,6 +79,14 @@ ThemeData buildTheme() {
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     ),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: SlideFadeTransitions(),
+      TargetPlatform.iOS: SlideFadeTransitions(),
+      TargetPlatform.linux: SlideFadeTransitions(),
+      TargetPlatform.macOS: SlideFadeTransitions(),
+      TargetPlatform.windows: SlideFadeTransitions(),
+      TargetPlatform.fuchsia: SlideFadeTransitions(),
+    }),
     dialogTheme: DialogThemeData(
       backgroundColor: C.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -158,30 +168,51 @@ class MessagePanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: C.surface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
-            width: 5,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius:
-                  const BorderRadius.horizontal(left: Radius.circular(10)),
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      alignment: Alignment.topCenter,
+      child: Container(
+        decoration: BoxDecoration(
+          color: C.surface,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              width: 5,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius:
+                    const BorderRadius.horizontal(left: Radius.circular(10)),
+              ),
             ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-              child: Text(text,
-                  style: const TextStyle(
-                      fontSize: 15, height: 1.3, fontWeight: FontWeight.w600)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(
+                      position: Tween(begin: const Offset(0, 0.25), end: Offset.zero)
+                          .animate(anim),
+                      child: child,
+                    ),
+                  ),
+                  layoutBuilder: (cur, prev) => Stack(
+                    alignment: Alignment.topLeft,
+                    children: [...prev, if (cur != null) cur],
+                  ),
+                  child: Text(text,
+                      key: ValueKey(text),
+                      style: const TextStyle(
+                          fontSize: 15, height: 1.3, fontWeight: FontWeight.w600)),
+                ),
+              ),
             ),
-          ),
-        ]),
+          ]),
+        ),
       ),
     );
   }
@@ -261,6 +292,137 @@ class PieceTile extends StatelessWidget {
             ),
         ]),
       ),
+    );
+  }
+}
+
+/// Переход между экранами: сдвиг справа с плавным появлением.
+class SlideFadeTransitions extends PageTransitionsBuilder {
+  const SlideFadeTransitions();
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
+      Animation<double> animation, Animation<double> secondary, Widget child) {
+    final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0.12, 0), end: Offset.zero).animate(curved),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Звёзды: заполненная звезда «выпрыгивает» с пружинкой.
+class StarsRow extends StatelessWidget {
+  final int n;
+  final int total;
+  final double size;
+  const StarsRow({super.key, required this.n, required this.total, this.size = 18});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.center,
+      children: [for (var i = 0; i < total; i++) PopStar(on: i < n, size: size)],
+    );
+  }
+}
+
+class PopStar extends StatefulWidget {
+  final bool on;
+  final double size;
+  const PopStar({super.key, required this.on, required this.size});
+
+  @override
+  State<PopStar> createState() => _PopStarState();
+}
+
+class _PopStarState extends State<PopStar> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 700), value: 1);
+
+  @override
+  void didUpdateWidget(covariant PopStar old) {
+    super.didUpdateWidget(old);
+    if (widget.on && !old.on) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: Tween(begin: 0.2, end: 1.0)
+          .animate(CurvedAnimation(parent: _c, curve: Curves.elasticOut)),
+      child: Icon(widget.on ? Icons.star_rounded : Icons.star_outline_rounded,
+          size: widget.size, color: widget.on ? C.gold : C.surface2),
+    );
+  }
+}
+
+/// Встряхивает ребёнка при каждом изменении [trigger] (неверный ход).
+class Shake extends StatefulWidget {
+  final int trigger;
+  final Widget child;
+  const Shake({super.key, required this.trigger, required this.child});
+
+  @override
+  State<Shake> createState() => _ShakeState();
+}
+
+class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 380), value: 1);
+
+  @override
+  void didUpdateWidget(covariant Shake old) {
+    super.didUpdateWidget(old);
+    if (widget.trigger != old.trigger) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (_, child) {
+        final t = _c.value;
+        final dx = math.sin(t * math.pi * 6) * 9 * (1 - t);
+        return Transform.translate(offset: Offset(dx, 0), child: child);
+      },
+    );
+  }
+}
+
+/// Плавное появление снизу.
+class FadeIn extends StatelessWidget {
+  final Widget child;
+  final int index;
+  const FadeIn({super.key, required this.child, this.index = 0});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 280 + index.clamp(0, 6) * 60),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, c) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, (1 - v) * 14), child: c),
+      ),
+      child: child,
     );
   }
 }

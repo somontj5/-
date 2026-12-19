@@ -46,7 +46,7 @@ class BotBrain {
         .where((l) => l.side == userSide && progress.isUnlocked(l))
         .toList();
     final learned = mine.where((l) => progress.isLearned(l.id)).toList();
-    final started = mine.where((l) => progress.of(l.id).streak > 0).toList();
+    final started = mine.where((l) => progress.starsOf(l.id) > 0).toList();
     final seen = {...learned, ...started}.toList();
     return seen.isNotEmpty ? seen : mine.take(2).toList();
   }

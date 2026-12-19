@@ -248,7 +248,13 @@ class LineList extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 8),
-          if (open && !done) StreakDots(n: progress.streakOf(l.id), total: Progress.goal),
+          if (open && !done)
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('${progress.starsOf(l.id)}/${progress.totalStars(l.id)}',
+                  style: const TextStyle(
+                      color: C.gold, fontWeight: FontWeight.w900, fontSize: 13)),
+              const Icon(Icons.star_rounded, color: C.gold, size: 18),
+            ]),
           if (open && done)
             Icon(due ? Icons.schedule : Icons.check_circle,
                 color: due ? C.gold : C.green, size: 24),

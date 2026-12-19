@@ -11,7 +11,7 @@ const kDark = Color(0xFF769656);
 Set<String> legalTargets(ch.Chess g, String sq) =>
     g.generate_moves({'square': sq}).map((m) => m.toAlgebraic).toSet();
 
-class BoardView extends StatelessWidget {
+class BoardView extends StatefulWidget {
   final ch.Chess game;
   final bool flipped;
   final String? selected;
@@ -36,7 +36,92 @@ class BoardView extends StatelessWidget {
   });
 
   @override
+  State<BoardView> createState() => _BoardViewState();
+}
+
+class _Pc {
+  final int id;
+  String sq;
+  final String key; // цвет+тип, например wN
+  _Pc(this.id, this.sq, this.key);
+}
+
+class _BoardViewState extends State<BoardView> {
+  final List<_Pc> _pcs = [];
+  int _nextId = 0;
+  String _sig = '';
+
+  ch.Chess get game => widget.game;
+  bool get flipped => widget.flipped;
+  String? get selected => widget.selected;
+  Set<String> get targets => widget.targets;
+  Set<String> get lastMove => widget.lastMove;
+  Set<String> get hint => widget.hint;
+  String? get error => widget.error;
+  List<String>? get arrow => widget.arrow;
+  void Function(String) get onTap => widget.onTap;
+
+  static const _files = 'abcdefgh';
+
+  /// Сопоставляет фигуры новой позиции со старыми, чтобы ходы были плавными.
+  void _sync() {
+    final now = <String, String>{};
+    for (var f = 0; f < 8; f++) {
+      for (var r = 1; r <= 8; r++) {
+        final sq = '${_files[f]}$r';
+        final p = game.get(sq);
+        if (p != null) {
+          now[sq] =
+              '${p.color == ch.Color.WHITE ? 'w' : 'b'}${p.type.name.toUpperCase()}';
+        }
+      }
+    }
+    final sig = (now.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))
+        .map((e) => '${e.key}${e.value}')
+        .join();
+    if (sig == _sig) return;
+    _sig = sig;
+    final free = Map<String, String>.of(now);
+    final keep = <_Pc>[];
+    final loose = <_Pc>[];
+    for (final o in _pcs) {
+      if (free[o.sq] == o.key) {
+        free.remove(o.sq);
+        keep.add(o);
+      } else {
+        loose.add(o);
+      }
+    }
+    int dist(String a, String b) {
+      final dx = (_files.indexOf(a[0]) - _files.indexOf(b[0])).abs();
+      final dy = (int.parse(a[1]) - int.parse(b[1])).abs();
+      return dx > dy ? dx : dy;
+    }
+
+    final moved = <_Pc>[];
+    for (final e in free.entries.toList()) {
+      _Pc? best;
+      for (final o in loose) {
+        if (o.key != e.value) continue;
+        if (best == null || dist(o.sq, e.key) < dist(best.sq, e.key)) best = o;
+      }
+      if (best != null) {
+        loose.remove(best);
+        best.sq = e.key;
+        moved.add(best);
+      } else {
+        moved.add(_Pc(_nextId++, e.key, e.value));
+      }
+    }
+    _pcs
+      ..clear()
+      ..addAll(keep)
+      ..addAll(moved);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    _sync();
     return AspectRatio(
       aspectRatio: 1,
       child: ClipRRect(
@@ -57,11 +142,69 @@ class BoardView extends StatelessWidget {
                   ),
               ],
             ),
+            IgnorePointer(
+              child: LayoutBuilder(builder: (_, box) {
+                final cell = box.maxWidth / 8;
+                return Stack(children: [
+                  for (final p in _pcs)
+                    AnimatedPositioned(
+                      key: ValueKey(p.id),
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      left: (flipped
+                              ? 7 - _files.indexOf(p.sq[0])
+                              : _files.indexOf(p.sq[0])) *
+                          cell,
+                      top: (flipped ? int.parse(p.sq[1]) - 1 : 8 - int.parse(p.sq[1])) *
+                          cell,
+                      width: cell,
+                      height: cell,
+                      child: Padding(
+                        padding: const EdgeInsets.all(1),
+                        child: SvgPicture.asset('assets/pieces/${p.key}.svg'),
+                      ),
+                    ),
+                ]);
+              }),
+            ),
+            IgnorePointer(
+              child: Column(children: [
+                for (var r = 0; r < 8; r++)
+                  Expanded(
+                    child: Row(children: [
+                      for (var c = 0; c < 8; c++) Expanded(child: _target(r, c)),
+                    ]),
+                  ),
+              ]),
+            ),
             if (arrow != null)
               IgnorePointer(
                 child: CustomPaint(painter: _ArrowPainter(arrow!, flipped)),
               ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _target(int r, int c) {
+    final file = flipped ? 7 - c : c;
+    final rank = flipped ? r : 7 - r;
+    final sq = '${'abcdefgh'[file]}${rank + 1}';
+    if (!targets.contains(sq)) return const SizedBox.shrink();
+    final piece = game.get(sq);
+    return Center(
+      child: FractionallySizedBox(
+        widthFactor: piece == null ? 0.3 : 0.9,
+        heightFactor: piece == null ? 0.3 : 0.9,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: piece == null ? const Color(0x66000000) : null,
+            border: piece == null
+                ? null
+                : Border.all(color: const Color(0x88000000), width: 3),
+          ),
         ),
       ),
     );
@@ -85,7 +228,6 @@ class BoardView extends StatelessWidget {
     if (error == sq) {
       color = Color.alphaBlend(const Color(0xC0E53935), color);
     }
-    final piece = game.get(sq);
     final txt = dark ? kLight : kDark;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -95,31 +237,6 @@ class BoardView extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (piece != null)
-              Padding(
-                padding: const EdgeInsets.all(1),
-                child: SvgPicture.asset(
-                  'assets/pieces/${piece.color == ch.Color.WHITE ? 'w' : 'b'}${piece.type.name.toUpperCase()}.svg',
-                ),
-              ),
-            if (targets.contains(sq))
-              Center(
-                child: FractionallySizedBox(
-                  widthFactor: piece == null ? 0.3 : 0.9,
-                  heightFactor: piece == null ? 0.3 : 0.9,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: piece == null
-                          ? const Color(0x66000000)
-                          : null,
-                      border: piece == null
-                          ? null
-                          : Border.all(color: const Color(0x66000000), width: 3),
-                    ),
-                  ),
-                ),
-              ),
             if (c == 0)
               Positioned(
                 left: 2,

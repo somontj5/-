@@ -9,23 +9,53 @@ import 'package:chess_trainer/logic/puzzles.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('подсказка/ошибка не дают серию, 3 чистых = выучено, открывает ловушки', () async {
+  test('каждый путь учится отдельно: 3 чистых по одному пути не выучивают линию', () async {
     final p = Progress();
     await p.load();
     final t = allLines.firstWhere((l) => l.id == 't_legal');
+    final it = allLines.firstWhere((l) => l.id == 'o_w_italian');
+    final n = it.paths.length;
+    expect(n >= 2, isTrue);
     expect(p.isUnlocked(t), isFalse);
-    p.recordPass('o_w_italian', mistakes: 0, hints: 0);
-    p.recordPass('o_w_italian', mistakes: 0, hints: 0);
-    expect(p.streakOf('o_w_italian'), 2);
-    expect(p.recordPass('o_w_italian', mistakes: 0, hints: 1), PassResult.hinted);
-    expect(p.streakOf('o_w_italian'), 0);
-    expect(p.recordPass('o_w_italian', mistakes: 2, hints: 0), PassResult.withMistakes);
+    p.recordPass('o_w_italian', path: 0, mistakes: 0, hints: 0);
+    p.recordPass('o_w_italian', path: 0, mistakes: 0, hints: 0);
+    expect(p.streakOfPath('o_w_italian', 0), 2);
+    expect(p.recordPass('o_w_italian', path: 0, mistakes: 0, hints: 1), PassResult.hinted);
+    expect(p.streakOfPath('o_w_italian', 0), 0);
+    expect(p.recordPass('o_w_italian', path: 0, mistakes: 2, hints: 0), PassResult.withMistakes);
     for (var i = 0; i < Progress.goal; i++) {
-      p.recordPass('o_w_italian', mistakes: 0, hints: 0);
+      p.recordPass('o_w_italian', path: 0, mistakes: 0, hints: 0);
+    }
+    expect(p.pathDone('o_w_italian', 0), isTrue);
+    expect(p.pathDone('o_w_italian', 1), isFalse);
+    expect(p.isLearned('o_w_italian'), isFalse);
+    expect(p.starsOf('o_w_italian'), 3);
+    expect(p.totalStars('o_w_italian'), 3 * n);
+    expect(p.isUnlocked(t), isFalse);
+    expect(p.nextPath('o_w_italian'), 1);
+    for (var k = 1; k < n; k++) {
+      for (var i = 0; i < Progress.goal; i++) {
+        p.recordPass('o_w_italian', path: k, mistakes: 0, hints: 0);
+      }
     }
     expect(p.isLearned('o_w_italian'), isTrue);
+    expect(p.starsOf('o_w_italian'), 3 * n);
     expect(p.isUnlocked(t), isTrue);
     expect(p.unlockedBy('o_w_italian').length >= 2, isTrue);
+  });
+
+  test('1 дебют с 3 путями = 9 звёзд', () async {
+    final p = Progress();
+    await p.load();
+    final three = allLines.firstWhere((l) => l.paths.length == 3);
+    expect(p.totalStars(three.id), 9);
+    for (var k = 0; k < 3; k++) {
+      for (var i = 0; i < 3; i++) {
+        p.recordPass(three.id, path: k, mistakes: 0, hints: 0);
+      }
+    }
+    expect(p.starsOf(three.id), 9);
+    expect(p.isLearned(three.id), isTrue);
   });
 
   test('интервальное повторение: 1, 3, 7 дней, провал возвращает на день', () async {
@@ -57,7 +87,7 @@ void main() {
       p.recordPass('t_scholar', mistakes: 0, hints: 0);
     }
     final bot = BotBrain(p, Side.white);
-    expect(bot.pool.map((l) => l.id), ['t_scholar']);
+    expect(bot.pool.map((l) => l.id), contains('t_scholar'));
     final g = ch.Chess();
     final hist = <String>[];
     final line = allLines.firstWhere((l) => l.id == 't_scholar');

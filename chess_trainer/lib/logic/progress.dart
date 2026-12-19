@@ -6,7 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/lines.dart';
 
 class LineProgress {
-  int streak = 0; // чистых проходов подряд
+  /// Чистых проходов подряд для каждого пути отдельно (главный, боковые).
+  List<int> streaks = [];
+  int streak = 0; // серия самого продвинутого недоученного пути
   int cleanTotal = 0;
   int fails = 0; // всего неверных ходов
   int hints = 0;
@@ -19,6 +21,7 @@ class LineProgress {
 
   LineProgress.fromJson(Map<String, dynamic> j)
       : streak = j['s'] ?? 0,
+        streaks = ((j['ps'] as List?) ?? const []).map((e) => e as int).toList(),
         cleanTotal = j['c'] ?? 0,
         fails = j['f'] ?? 0,
         hints = j['h'] ?? 0,
@@ -29,6 +32,7 @@ class LineProgress {
 
   Map<String, dynamic> toJson() => {
         's': streak,
+        'ps': streaks,
         'c': cleanTotal,
         'f': fails,
         'h': hints,
@@ -73,7 +77,61 @@ class Progress extends ChangeNotifier {
   LineProgress of(String id) => _data.putIfAbsent(id, LineProgress.new);
 
   bool isLearned(String id) => _data[id]?.learned ?? false;
-  int streakOf(String id) => _data[id]?.streak ?? 0;
+
+  /// Число путей линии, которые нужно выучить (главный + боковые).
+  int pathCount(String id) {
+    for (final l in allLines) {
+      if (l.id == id) return l.paths.length;
+    }
+    return 1;
+  }
+
+  /// Чистых проходов подряд по пути [path] (не больше [goal]).
+  int streakOfPath(String id, int path) {
+    final p = _data[id];
+    if (p == null) return 0;
+    if (p.learned) return goal;
+    return path < p.streaks.length ? p.streaks[path].clamp(0, goal) : 0;
+  }
+
+  /// Серия самого продвинутого из недоученных путей.
+  int streakOf(String id) {
+    var best = 0;
+    for (var i = 0; i < pathCount(id); i++) {
+      final v = streakOfPath(id, i);
+      if (v < goal && v > best) best = v;
+    }
+    return best;
+  }
+
+  bool pathDone(String id, int path) => streakOfPath(id, path) >= goal;
+
+  /// Звёзды линии: по [goal] на каждый путь.
+  int starsOf(String id) {
+    var t = 0;
+    for (var i = 0; i < pathCount(id); i++) {
+      t += streakOfPath(id, i);
+    }
+    return t;
+  }
+
+  int totalStars(String id) => pathCount(id) * goal;
+
+  /// Путь для следующего прохода: недоученный с лучшей серией; если всё
+  /// выучено — по кругу (повторение).
+  int nextPath(String id) {
+    final n = pathCount(id);
+    var best = -1, bestS = -1;
+    for (var i = 0; i < n; i++) {
+      final v = streakOfPath(id, i);
+      if (v < goal && v > bestS) {
+        best = i;
+        bestS = v;
+      }
+    }
+    if (best >= 0) return best;
+    return (_data[id]?.runs ?? 0) % n;
+  }
 
   /// Ловушка открыта, если у неё нет дебюта-родителя или хоть один выучен.
   bool isUnlocked(OpeningLine l) =>
@@ -104,8 +162,13 @@ class Progress extends ChangeNotifier {
 
   /// Проход линии до конца. Подсказки — проход не засчитан.
   /// Неверные ходы линию не сбрасывают, но чистой серии не дают.
-  PassResult recordPass(String id, {required int mistakes, required int hints}) {
+  PassResult recordPass(String id,
+      {int path = 0, required int mistakes, required int hints}) {
     final p = of(id);
+    final n = pathCount(id);
+    if (p.streaks.length < n) {
+      p.streaks = [...p.streaks, ...List.filled(n - p.streaks.length, 0)];
+    }
     p.runs++;
     p.fails += mistakes;
     p.hints += hints;
@@ -113,7 +176,8 @@ class Progress extends ChangeNotifier {
     late PassResult res;
     if (hints > 0) {
       res = PassResult.hinted;
-      p.streak = 0;
+      if (!p.learned && path < n) p.streaks[path] = 0;
+      p.streak = streakOf(id);
       if (due) {
         p.step = p.step > 1 ? p.step - 2 : 0;
         p.due = _now + 86400000;
@@ -128,9 +192,11 @@ class Progress extends ChangeNotifier {
       res = PassResult.clean;
       p.cleanTotal++;
       if (!p.learned) {
-        p.streak++;
-        if (p.streak >= goal) {
+        if (path < n && p.streaks[path] < goal) p.streaks[path]++;
+        p.streak = streakOf(id);
+        if (List.generate(n, (i) => p.streaks[i]).every((e) => e >= goal)) {
           p.learned = true;
+          p.streaks = List.filled(n, goal);
           p.step = 0;
           p.due = _now + intervals[0] * 86400000;
         }

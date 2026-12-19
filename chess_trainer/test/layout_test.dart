@@ -22,7 +22,7 @@ void main() {
         await t.tap(find.text(label).last);
         await t.pump(const Duration(milliseconds: 300));
       }
-      for (final id in ['o_w_italian', 't_fool']) {
+      for (final id in ['o_w_italian', 't_fool', 't_opera', 't_w_qg_11', 'o_b_najdorf']) {
         final l = allLines.firstWhere((x) => x.id == id);
         for (final w in [LineScreen(line: l), TrainScreen(line: l)]) {
           await t.pumpWidget(MaterialApp(theme: buildTheme(), home: w));
