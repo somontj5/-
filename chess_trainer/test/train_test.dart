@@ -14,7 +14,7 @@ void main() {
     t.view.physicalSize = const Size(400, 900);
     t.view.devicePixelRatio = 1.0;
     addTearDown(t.view.reset);
-    final line = allLines.firstWhere((l) => l.id == 't_fool');
+    final line = allLines.firstWhere((l) => l.id == 't_blackburne');
     await t.pumpWidget(MaterialApp(home: TrainScreen(line: line)));
     await t.pump(const Duration(seconds: 1));
     final st = t.state(find.byType(TrainScreen)) as dynamic;
@@ -55,7 +55,7 @@ void main() {
     expect(st.ply, 1);
     await playRest();
     expect(st.finished, isTrue);
-    expect(progress.streakOf('t_fool'), 0); // проход с ошибкой/подсказкой не засчитан
+    expect(progress.streakOf('t_blackburne'), 0); // проход с ошибкой/подсказкой не засчитан
 
     // автоматически идёт новый круг
     await t.pump(const Duration(seconds: 5));
@@ -63,7 +63,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     await playRest();
     expect(st.finished, isTrue);
-    expect(progress.streakOf('t_fool'), 1);
+    expect(progress.streakOf('t_blackburne'), 1);
     await t.pump(const Duration(seconds: 5));
   });
 }
