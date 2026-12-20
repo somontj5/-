@@ -24,7 +24,7 @@ def engine():
     e=chess.engine.SimpleEngine.popen_uci(SF); e.configure({'Threads':1,'Hash':64}); return e
 class Maia:
     def __init__(s,lv):
-        s.p=subprocess.Popen([LC0,'--weights=%s/maia-%d.pb.gz'%(G,lv),'--backend=blas','--threads=1','--verbose-move-stats'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,bufsize=1)
+        s.p=subprocess.Popen([LC0,'--weights=%s/maia-%d.pb.gz'%(G,lv),'--backend=eigen','--threads=1','--verbose-move-stats'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,bufsize=1)
         s.send('uci'); s.wait('uciok'); s.send('setoption name PolicyTemperature value 1'); s.send('isready'); s.wait('readyok')
     def send(s,x): s.p.stdin.write(x+'\n'); s.p.stdin.flush()
     def wait(s,k):
@@ -63,7 +63,7 @@ def audit_one(l):
                 if x['pv'][0]==mv: pl=cp(x,O)
             if pl is None:
                 b2=b.copy(); b2.push(mv); pl=cp(c.e.analyse(b2,chess.engine.Limit(depth=D)),O)
-            pr=c.probs(b); rows.append(dict(ply=i,san=s,loss=best-pl,p=max(pr.get(mv.uci(),[0])),p15=pr.get(mv.uci(),[0,0,0])[1]))
+            pr=c.probs(b); rows.append(dict(ply=i,san=s,loss=best-pl,p=max(pr.get(mv.uci(),[0])),p15=pr.get(mv.uci(),[0,0,0])[1],p3=pr.get(mv.uci(),[0,0,0])))
         else:
             r=c.e.analyse(b,chess.engine.Limit(depth=D)); best=cp(r,U)
             b2=b.copy(); b2.push(mv); rows.append(dict(ply=i,san=s,user=True,loss=best-cp(c.e.analyse(b2,chess.engine.Limit(depth=D)),U)))
@@ -137,4 +137,5 @@ if __name__=='__main__':
     cmd=sys.argv[1]; L=load_lines(); ids=sys.argv[2:]
     if cmd=='audit': run(_audit,[l for l in L if l['kind']=='trap' and (not ids or l['id'] in ids)],'audit.json')
     if cmd=='mine': run(mine_one,[l for l in L if l['kind']=='opening' and (not ids or l['id'] in ids)],'mined.json')
+    if cmd=='seeds2': run(mine_one,json.load(open(G+'/seeds2.json')),'mined_seeds2.json')
     if cmd=='seeds': run(mine_one,json.load(open(G+'/seeds.json')),'mined_seeds.json')

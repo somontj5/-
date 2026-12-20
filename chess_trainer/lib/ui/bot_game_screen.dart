@@ -2,9 +2,13 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
 
 import '../data/lines.dart';
+import '../logic/analysis.dart';
 import '../logic/engine.dart';
+import '../logic/uci.dart';
 import '../main.dart' show progress;
+import 'analysis_panel.dart';
 import 'board.dart';
+import 'friend_screen.dart';
 import 'theme.dart';
 
 class BotSetup extends StatefulWidget {
@@ -15,6 +19,8 @@ class BotSetup extends StatefulWidget {
 }
 
 class _BotSetupState extends State<BotSetup> {
+  int elo = 1700;
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -47,7 +53,23 @@ class _BotSetupState extends State<BotSetup> {
                 ]),
               ]),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            const Text('Сила бота после книги',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, children: [
+              for (final e in const [1600, 1700, 1800])
+                ChoiceChip(
+                  label: Text('$e Эло'),
+                  selected: elo == e,
+                  onSelected: (_) => setState(() => elo = e),
+                ),
+            ]),
+            const SizedBox(height: 4),
+            const Text(
+                'Приблизительно: Stockfish с ограничением силы. На слабом телефоне думает дольше.',
+                style: TextStyle(color: C.sub, fontSize: 12)),
+            const SizedBox(height: 14),
             ChunkyButton(
               icon: Icons.circle_outlined,
               label: 'Играть белыми',
@@ -59,6 +81,14 @@ class _BotSetupState extends State<BotSetup> {
               icon: Icons.circle,
               label: 'Играть чёрными',
               onPressed: () => _start(Side.black),
+            ),
+            const SizedBox(height: 14),
+            ChunkyButton(
+              primary: false,
+              icon: Icons.people,
+              label: 'Игра с другом',
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const FriendHome())),
             ),
             const SizedBox(height: 28),
             TextButton.icon(
@@ -97,12 +127,13 @@ class _BotSetupState extends State<BotSetup> {
       );
 
   void _start(Side s) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => BotGameScreen(side: s)));
+      .push(MaterialPageRoute(builder: (_) => BotGameScreen(side: s, elo: elo)));
 }
 
 class BotGameScreen extends StatefulWidget {
   final Side side;
-  const BotGameScreen({super.key, required this.side});
+  final int elo;
+  const BotGameScreen({super.key, required this.side, this.elo = 1700});
 
   @override
   State<BotGameScreen> createState() => _BotGameScreenState();
@@ -112,9 +143,15 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
   @override
   ch.Chess game = ch.Chess();
   late final BotBrain bot = BotBrain(progress, widget.side);
+  final UciEngine engine = UciEngine(1);
+  final LiveAnalysis analysis = LiveAnalysis();
   final List<String> history = [];
+  final List<String> sans = [];
   Set<String> last = {};
+  List<String>? arrow;
   bool thinking = false;
+  bool engineOk = false;
+  bool _gone = false;
   String status = 'Ваш ход.';
   OpeningLine? reached;
 
@@ -127,13 +164,32 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
   @override
   void initState() {
     super.initState();
-    if (!_userTurn) _botMove();
+    _boot();
+  }
+
+  Future<void> _boot() async {
+    engineOk = await engine.start(elo: widget.elo, hash: 16);
+    if (!_userTurn && !_gone) _botMove();
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _gone = true;
+    engine.stop();
+    analysis.shutdown();
+    analysis.dispose();
+    super.dispose();
   }
 
   void _push(ch.Move m) {
-    history.add(normSan(game.move_to_san(m)));
+    final san = game.move_to_san(m);
+    sans.add(san);
+    history.add(normSan(san));
     last = {m.fromAlgebraic, m.toAlgebraic};
+    arrow = null;
     game.make_move(m);
+    analysis.update(sans);
   }
 
   @override
@@ -149,9 +205,11 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
       thinking = true;
       status = 'Бот думает…';
     });
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-    final c = bot.choose(game, history);
+    final started = DateTime.now();
+    final c = await bot.chooseSmart(game, history, engineOk ? engine : null);
+    final spent = DateTime.now().difference(started).inMilliseconds;
+    if (spent < 500) await Future.delayed(Duration(milliseconds: 500 - spent));
+    if (!mounted || _gone) return;
     _push(c.move);
     thinking = false;
     _check();
@@ -182,11 +240,17 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
     }
   }
 
+  void _showBest() {
+    final u = analysis.bestUci;
+    if (u == null || u.length < 4) return;
+    setState(() => arrow = [u.substring(0, 2), u.substring(2, 4)]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final mine = widget.side == Side.white ? 'белыми' : 'чёрными';
     return Scaffold(
-      appBar: AppBar(title: Text('Партия $mine')),
+      appBar: AppBar(title: Text('Партия $mine · ${widget.elo}')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
         children: [
@@ -196,6 +260,7 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
             selected: selected,
             targets: targets,
             lastMove: last,
+            arrow: arrow,
             onTap: handleTap,
           ),
           const SizedBox(height: 10),
@@ -208,13 +273,35 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
                       : thinking
                           ? C.sub
                           : C.green),
-          if (history.isNotEmpty) ...[
+          if (!engineOk && !thinking)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                  'Движок не запустился — после книги играет простой бот.',
+                  style: TextStyle(color: C.sub, fontSize: 12)),
+            ),
+          if (sans.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(
-                game.san_moves().whereType<String>().toList().asMap().entries.map((e) =>
+                sans.asMap().entries.map((e) =>
                     e.key.isEven ? '${e.key ~/ 2 + 1}.${e.value}' : e.value).join(' '),
                 style: const TextStyle(color: C.sub, fontSize: 13, height: 1.4)),
           ],
+          const SizedBox(height: 12),
+          ListenableBuilder(
+            listenable: analysis,
+            builder: (context, _) => AnalysisPanel(
+              a: analysis,
+              game: game,
+              sans: sans,
+              showBest: _userTurn && !game.game_over,
+              onBest: _showBest,
+              onToggle: (v) async {
+                await analysis.setOn(v, sans);
+                if (mounted) setState(() {});
+              },
+            ),
+          ),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
@@ -233,7 +320,8 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
                 onPressed: thinking
                     ? null
                     : () => Navigator.of(context).pushReplacement(MaterialPageRoute(
-                        builder: (_) => BotGameScreen(side: widget.side))),
+                        builder: (_) =>
+                            BotGameScreen(side: widget.side, elo: widget.elo))),
               ),
             ),
           ]),

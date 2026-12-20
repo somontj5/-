@@ -1,0 +1,128 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
+/// Результат анализа позиции движком.
+class EngineResult {
+  /// Оценка в сотых пешки с точки зрения стороны, которая ходит.
+  final int cp;
+  final String best; // ход вида e2e4
+  final String pv;
+  const EngineResult(this.cp, this.best, this.pv);
+}
+
+/// Stockfish 11, запущенный отдельным процессом (см. MainActivity.kt).
+/// Если движка нет (тесты, веб), [start] возвращает false, а приложение
+/// переходит на встроенный простой бот.
+class UciEngine {
+  static const _m = MethodChannel('chesstrainer/engine');
+  static const _e = EventChannel('chesstrainer/engine_out');
+  static Stream<String>? _shared;
+  static Stream<String> get _lines =>
+      _shared ??= _e.receiveBroadcastStream().map((e) => e as String);
+
+  final int id;
+  UciEngine(this.id);
+
+  final _ctrl = StreamController<String>.broadcast();
+  StreamSubscription<String>? _sub;
+  bool ready = false;
+  Future<void> _lock = Future.value();
+
+  Future<bool> start({int? elo, int hash = 16}) async {
+    try {
+      await _m.invokeMethod('start', {'id': id});
+    } catch (_) {
+      return false;
+    }
+    final p = '$id|';
+    _sub = _lines
+        .where((l) => l.startsWith(p))
+        .map((l) => l.substring(p.length))
+        .listen(_ctrl.add);
+    await Future.delayed(const Duration(milliseconds: 150));
+    try {
+      await _ask('uci', 'uciok');
+      _send('setoption name Threads value 1');
+      _send('setoption name Hash value $hash');
+      if (elo != null) {
+        _send('setoption name UCI_LimitStrength value true');
+        _send('setoption name UCI_Elo value $elo');
+      }
+      await _ask('isready', 'readyok');
+      ready = true;
+    } catch (_) {
+      await stop();
+      return false;
+    }
+    return true;
+  }
+
+  void _send(String line) => _m.invokeMethod('send', {'id': id, 'line': line});
+
+  Future<void> _ask(String cmd, String until) {
+    final f = _ctrl.stream
+        .firstWhere((l) => l.startsWith(until))
+        .timeout(const Duration(seconds: 6));
+    _send(cmd);
+    return f;
+  }
+
+  /// Меняет силу игры на ходу.
+  void setElo(int elo) {
+    if (!ready) return;
+    _send('setoption name UCI_LimitStrength value true');
+    _send('setoption name UCI_Elo value $elo');
+  }
+
+  /// Анализирует позицию [fen] [ms] миллисекунд. Вызовы идут по очереди.
+  Future<EngineResult?> analyse(String fen, {int ms = 400}) {
+    final done = Completer<EngineResult?>();
+    _lock = _lock.then((_) async {
+      if (!ready) {
+        done.complete(null);
+        return;
+      }
+      int cp = 0;
+      var pv = '';
+      final end = Completer<String?>();
+      final sub = _ctrl.stream.listen((l) {
+        if (l.startsWith('info ') &&
+            l.contains(' score ') &&
+            !l.contains('bound')) {
+          final c = RegExp(r'score cp (-?\d+)').firstMatch(l);
+          final mt = RegExp(r'score mate (-?\d+)').firstMatch(l);
+          if (c != null) {
+            cp = int.parse(c.group(1)!);
+          } else if (mt != null) {
+            final n = int.parse(mt.group(1)!);
+            cp = n > 0 ? 1000 : -1000;
+          }
+          final p = RegExp(r' pv (.+)$').firstMatch(l);
+          if (p != null) pv = p.group(1)!;
+        } else if (l.startsWith('bestmove')) {
+          if (!end.isCompleted) end.complete(l.split(' ')[1]);
+        }
+      });
+      _send('position fen $fen');
+      _send('go movetime $ms');
+      final best = await end.future
+          .timeout(Duration(milliseconds: ms + 4000), onTimeout: () => null);
+      await sub.cancel();
+      if (best == null || best == '(none)') {
+        done.complete(null);
+      } else {
+        done.complete(EngineResult(cp.clamp(-1000, 1000), best, pv));
+      }
+    });
+    return done.future;
+  }
+
+  Future<void> stop() async {
+    ready = false;
+    await _sub?.cancel();
+    try {
+      await _m.invokeMethod('stop', {'id': id});
+    } catch (_) {}
+  }
+}

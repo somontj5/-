@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:chess/chess.dart' as ch;
 
 import '../data/lines.dart';
+import 'analysis.dart';
 import 'progress.dart';
+import 'uci.dart';
 
 /// Находит ход по записи SAN (без учёта + и #).
 ch.Move? moveFromSan(ch.Chess g, String san) {
@@ -76,7 +78,8 @@ class BotBrain {
     return res;
   }
 
-  BotChoice choose(ch.Chess g, List<String> history) {
+  /// Ход из книги (выученных линий) или null, если книга закончилась.
+  BotChoice? bookMove(ch.Chess g, List<String> history) {
     final ply = history.length;
     final cands = matching(history).where((c) => c.$2.length > ply).toList();
     if (cands.isNotEmpty) {
@@ -92,6 +95,25 @@ class BotBrain {
       final c = cands.last;
       final m = moveFromSan(g, c.$2[ply]);
       if (m != null) return BotChoice(m, c.$1);
+    }
+    return null;
+  }
+
+  BotChoice choose(ch.Chess g, List<String> history) =>
+      bookMove(g, history) ?? BotChoice(_engineMove(g), null);
+
+  /// Книга, а после неё — Stockfish с ограничением силы.
+  /// Если движка нет, играет простой встроенный бот.
+  Future<BotChoice> chooseSmart(
+      ch.Chess g, List<String> history, UciEngine? engine) async {
+    final b = bookMove(g, history);
+    if (b != null) return b;
+    if (engine != null && engine.ready) {
+      final r = await engine.analyse(g.fen, ms: 700);
+      if (r != null) {
+        final m = moveFromUci(g, r.best);
+        if (m != null) return BotChoice(m, null);
+      }
     }
     return BotChoice(_engineMove(g), null);
   }
