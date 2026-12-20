@@ -5,6 +5,7 @@ import 'package:chess_trainer/data/lines.dart';
 import 'package:chess_trainer/main.dart';
 import 'package:chess_trainer/ui/line_screen.dart';
 import 'package:chess_trainer/ui/bot_game_screen.dart';
+import 'package:chess_trainer/ui/friend_screen.dart';
 import 'package:chess_trainer/ui/puzzle_screen.dart';
 import 'package:chess_trainer/ui/theme.dart';
 
@@ -22,14 +23,14 @@ void main() {
         await t.tap(find.text(label).last);
         await t.pump(const Duration(milliseconds: 300));
       }
-      for (final id in ['o_w_italian', 't_fool', 't_opera', 't_w_qg_11', 'o_b_najdorf']) {
+      for (final id in ['o_w_italian', 't_fool', 't_opera', 't_w_qg_20', 'o_b_najdorf', 'o_w_danish', 'o_b_latvian', 't_b_kid_17']) {
         final l = allLines.firstWhere((x) => x.id == id);
         for (final w in [LineScreen(line: l), TrainScreen(line: l)]) {
           await t.pumpWidget(MaterialApp(theme: buildTheme(), home: w));
           await t.pump(const Duration(seconds: 1));
         }
       }
-      for (final w in [const PuzzleScreen(), const BotGameScreen(side: Side.black)]) {
+      for (final w in [const PuzzleScreen(), const BotGameScreen(side: Side.black), const FriendHome(), const FriendGameScreen()]) {
         await t.pumpWidget(MaterialApp(theme: buildTheme(), home: w));
         await t.pump(const Duration(seconds: 1));
       }

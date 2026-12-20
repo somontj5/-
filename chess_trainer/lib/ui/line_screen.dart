@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/lines.dart';
+import '../data/trapmeta.dart';
 import '../logic/engine.dart';
 import '../main.dart' show progress;
 import '../logic/progress.dart';
@@ -163,6 +164,10 @@ class _LineScreenState extends State<LineScreen> {
           if (why != null) ...[
             const SizedBox(height: 12),
             FadeIn(child: WhyCard(idea: why.$1, plan: why.$2, mistake: why.$3)),
+          ],
+          if (kTrapMeta[l.id] != null) ...[
+            const SizedBox(height: 10),
+            FadeIn(child: TrapMetaCard(meta: kTrapMeta[l.id]!)),
           ],
           const SizedBox(height: 10),
           Wrap(spacing: 4, runSpacing: 2, children: [
@@ -620,5 +625,70 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
     if (c == Colors.red.shade700) return C.red;
     if (c == Colors.blue.shade800) return C.blue;
     return C.gold;
+  }
+}
+
+/// Насколько ловушка рабочая: размер выигрыша и как часто в неё попадаются.
+class TrapMetaCard extends StatelessWidget {
+  final (int, int, int, int, int) meta;
+  const TrapMetaCard({super.key, required this.meta});
+
+  static const _win = ['инициатива', 'пешка', 'фигура', 'ферзь', 'мат'];
+
+  @override
+  Widget build(BuildContext context) {
+    final (win, p1, p2, p3, cp) = meta;
+    final eval = win == 4
+        ? 'мат'
+        : cp >= 999
+            ? '+9.9 и больше'
+            : '+${(cp / 100).toStringAsFixed(1)}';
+    Widget row(String l, int p) => Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(children: [
+            SizedBox(
+                width: 96,
+                child: Text(l, style: const TextStyle(fontSize: 13, color: C.sub))),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                    value: (p / 100).clamp(0.0, 1.0),
+                    minHeight: 8,
+                    backgroundColor: const Color(0xFF3A3835),
+                    color: C.gold),
+              ),
+            ),
+            SizedBox(
+                width: 44,
+                child: Text('${p < 1 ? '<1' : p}%',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800))),
+          ]),
+        );
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration:
+          BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Насколько ловушка рабочая',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        const SizedBox(height: 6),
+        Text.rich(TextSpan(children: [
+          const TextSpan(text: 'Выигрыш: '),
+          TextSpan(
+              text: _win[win.clamp(0, 4)],
+              style: const TextStyle(fontWeight: FontWeight.w900, color: C.green)),
+          TextSpan(text: ' · оценка движка $eval'),
+        ]), style: const TextStyle(fontSize: 14, height: 1.3)),
+        const SizedBox(height: 6),
+        const Text('Как часто игроки выбирают приманку (нейросеть Maia):',
+            style: TextStyle(fontSize: 12.5, color: C.sub)),
+        row('Рейтинг 1100', p1),
+        row('Рейтинг 1500', p2),
+        row('Рейтинг 1900', p3),
+      ]),
+    );
   }
 }
