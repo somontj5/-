@@ -2,7 +2,9 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../logic/analysis.dart' show Mark;
 import '../logic/engine.dart';
+import 'mark_style.dart';
 
 const kLight = Color(0xFFEEEED2);
 const kDark = Color(0xFF769656);
@@ -10,6 +12,84 @@ const kDark = Color(0xFF769656);
 /// Клетки, на которые может пойти фигура с [sq].
 Set<String> legalTargets(ch.Chess g, String sq) =>
     g.generate_moves({'square': sq}).map((m) => m.toAlgebraic).toSet();
+
+/// Партия после [n] полуходов.
+ch.Chess gameAt(List<String> sans, int n) {
+  final g = ch.Chess();
+  for (var i = 0; i < n && i < sans.length; i++) {
+    final m = moveFromSan(g, sans[i]);
+    if (m == null) break;
+    g.make_move(m);
+  }
+  return g;
+}
+
+/// Клетки последнего хода после [n] полуходов.
+Set<String> lastMoveAt(List<String> sans, int n) {
+  if (n <= 0 || n > sans.length) return {};
+  final g = gameAt(sans, n - 1);
+  final m = moveFromSan(g, sans[n - 1]);
+  return m == null ? {} : {m.fromAlgebraic, m.toAlgebraic};
+}
+
+/// Экран партии: содержимое по центру, доска не шире 560 и не выше экрана.
+class GameBody extends StatelessWidget {
+  final List<Widget> children;
+  const GameBody({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 20),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight - 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// Кнопки просмотра партии: в начало, назад, вперёд, в конец.
+class HistoryBar extends StatelessWidget {
+  final int total;
+  final int? viewPly; // null — текущая позиция
+  final void Function(int?) onView;
+  const HistoryBar(
+      {super.key, required this.total, required this.viewPly, required this.onView});
+
+  @override
+  Widget build(BuildContext context) {
+    final cur = viewPly ?? total;
+    Widget b(IconData i, bool on, VoidCallback f, String tip) => Expanded(
+          child: IconButton.filledTonal(
+            tooltip: tip,
+            onPressed: on ? f : null,
+            icon: Icon(i),
+          ),
+        );
+    return Row(children: [
+      b(Icons.first_page, cur > 0, () => onView(0), 'В начало'),
+      const SizedBox(width: 6),
+      b(Icons.chevron_left, cur > 0, () => onView(cur - 1), 'Назад'),
+      const SizedBox(width: 6),
+      b(Icons.chevron_right, cur < total,
+          () => onView(cur + 1 >= total ? null : cur + 1), 'Вперёд'),
+      const SizedBox(width: 6),
+      b(Icons.last_page, cur < total, () => onView(null), 'К текущему ходу'),
+    ]);
+  }
+}
 
 class BoardView extends StatefulWidget {
   final ch.Chess game;
@@ -20,6 +100,9 @@ class BoardView extends StatefulWidget {
   final Set<String> hint;
   final String? error;
   final List<String>? arrow; // [откуда, куда]
+  final String? badgeSq; // клетка значка класса хода
+  final Mark? badge;
+  final Set<String> premove; // отложенный ход: [откуда, куда]
   final void Function(String square) onTap;
 
   const BoardView({
@@ -33,6 +116,9 @@ class BoardView extends StatefulWidget {
     this.hint = const {},
     this.error,
     this.arrow,
+    this.badgeSq,
+    this.badge,
+    this.premove = const {},
   });
 
   @override
@@ -57,6 +143,9 @@ class _BoardViewState extends State<BoardView> {
   Set<String> get targets => widget.targets;
   Set<String> get lastMove => widget.lastMove;
   Set<String> get hint => widget.hint;
+  Set<String> get premove => widget.premove;
+  String? get badgeSq => widget.badgeSq;
+  Mark? get badge => widget.badge;
   String? get error => widget.error;
   List<String>? get arrow => widget.arrow;
   void Function(String) get onTap => widget.onTap;
@@ -164,6 +253,22 @@ class _BoardViewState extends State<BoardView> {
                         child: SvgPicture.asset('assets/pieces/${p.key}.svg'),
                       ),
                     ),
+                  if (badge != null && badgeSq != null)
+                    Positioned(
+                      left: (flipped
+                                  ? 7 - _files.indexOf(badgeSq![0])
+                                  : _files.indexOf(badgeSq![0])) *
+                              cell +
+                          cell * 0.60,
+                      top: (flipped
+                                  ? int.parse(badgeSq![1]) - 1
+                                  : 8 - int.parse(badgeSq![1])) *
+                              cell -
+                          cell * 0.06,
+                      width: cell * 0.46,
+                      height: cell * 0.46,
+                      child: MarkBadge(mark: badge!, size: cell * 0.46),
+                    ),
                 ]);
               }),
             ),
@@ -222,6 +327,9 @@ class _BoardViewState extends State<BoardView> {
     if (hint.contains(sq)) {
       color = Color.alphaBlend(const Color(0xB03D8BFF), color);
     }
+    if (premove.contains(sq)) {
+      color = Color.alphaBlend(const Color(0xB0E05A2B), color);
+    }
     if (selected == sq) {
       color = Color.alphaBlend(const Color(0xA0FFD54F), color);
     }
@@ -258,19 +366,83 @@ class _BoardViewState extends State<BoardView> {
   }
 }
 
-/// Общая логика выбора фигуры и хода касанием.
+/// Общая логика выбора фигуры и хода касанием, с отложенным ходом (премув).
 mixin BoardTapper<T extends StatefulWidget> on State<T> {
   ch.Chess get game;
   String? selected;
   Set<String> targets = {};
 
+  /// Отложенный ход: [откуда, куда].
+  List<String>? pre;
+
   bool get canMove;
+
+  /// Можно ли сейчас готовить ход, пока думает соперник.
+  bool get canPremove => false;
+
+  /// Цвет игрока для отложенного хода.
+  ch.Color get myColor => ch.Color.WHITE;
+
+  /// Просматривается прошлая позиция — касания отключены.
+  bool get viewingHistory => false;
 
   /// Вызывается, когда игрок выбрал ход.
   void onUserMove(ch.Move move);
 
+  /// Клетки, куда можно пойти фигурой с [sq] в очередь (ход соперника не учитывается).
+  Set<String> _preTargets(String sq) {
+    try {
+      final parts = game.fen.split(' ');
+      parts[1] = myColor == ch.Color.WHITE ? 'w' : 'b';
+      parts[3] = '-';
+      final g = ch.Chess.fromFEN(parts.join(' '));
+      return legalTargets(g, sq);
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Делает отложенный ход, если он стал возможен. Вызывать после хода соперника.
+  bool runPremove() {
+    final p = pre;
+    if (p == null) return false;
+    pre = null;
+    selected = null;
+    targets = {};
+    if (!canMove) return false;
+    final m = moveFromSquares(game, p[0], p[1]);
+    if (m == null) return false;
+    onUserMove(m);
+    return true;
+  }
+
   void handleTap(String sq) {
-    if (!canMove) return;
+    if (viewingHistory) return;
+    if (!canMove) {
+      if (!canPremove) return;
+      final p = game.get(sq);
+      if (selected != null && targets.contains(sq)) {
+        setState(() {
+          pre = [selected!, sq];
+          selected = null;
+          targets = {};
+        });
+      } else if (p != null && p.color == myColor) {
+        setState(() {
+          pre = null;
+          selected = sq;
+          targets = _preTargets(sq);
+        });
+      } else {
+        setState(() {
+          pre = null;
+          selected = null;
+          targets = {};
+        });
+      }
+      return;
+    }
+    pre = null;
     if (selected != null && targets.contains(sq)) {
       final m = moveFromSquares(game, selected!, sq);
       selected = null;

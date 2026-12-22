@@ -37,14 +37,21 @@ class _FriendHomeState extends State<FriendHome> {
       error = null;
     });
     try {
-      final link = await NetLink.connect(host);
+      final link = NetSession.guest(host);
+      try {
+        await link.joinFirst();
+      } catch (e) {
+        await link.close();
+        rethrow;
+      }
       if (!mounted) {
         link.close();
         return;
       }
       setState(() => busy = false);
       await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => FriendGameScreen(link: link, mine: Side.black)));
+          builder: (_) => FriendGameScreen(
+              link: link, mine: Side.black, started: false)));
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -128,10 +135,12 @@ class _HostScreen extends StatefulWidget {
 }
 
 class _HostScreenState extends State<_HostScreen> {
-  final host = NetHost();
+  final host = NetSession.host();
   List<String> addrs = [];
   String? error;
   bool handedOver = false;
+  bool guestIn = false;
+  bool analysisOn = false;
 
   @override
   void initState() {
@@ -141,24 +150,28 @@ class _HostScreenState extends State<_HostScreen> {
 
   Future<void> _go() async {
     try {
-      await host.start();
-      final a = await NetLink.localAddresses();
+      await host.startHost();
+      host.onChange = () {
+        if (mounted) setState(() {});
+      };
+      final a = await NetSession.localAddresses();
       if (mounted) setState(() => addrs = a);
-      final link = await host.link;
-      if (!mounted) {
-        link.close();
-        return;
-      }
-      handedOver = true;
-      await host.close();
-      if (!mounted) return;
-      await Navigator.of(context).pushReplacement(MaterialPageRoute(
-          builder: (_) => FriendGameScreen(link: link, mine: Side.white)));
+      await host.firstConnected;
+      if (mounted) setState(() => guestIn = true);
     } catch (e) {
       if (mounted) {
-        setState(() => error = 'Не удалось открыть порт ${NetLink.port}. Закройте другие игры и повторите.');
+        setState(() => error =
+            'Не удалось открыть порт ${NetSession.port}. Закройте другие игры и повторите.');
       }
     }
+  }
+
+  void _start() {
+    handedOver = true;
+    host.send({'t': 'start', 'an': analysisOn});
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+        builder: (_) => FriendGameScreen(
+            link: host, mine: Side.white, started: true, analysisOn: analysisOn)));
   }
 
   @override
@@ -170,29 +183,52 @@ class _HostScreenState extends State<_HostScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ожидание друга')),
+      appBar: AppBar(title: Text(guestIn ? 'Друг подключился' : 'Ожидание друга')),
       body: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Скажите другу ваш адрес — он введёт его в поле «Адрес друга».',
-              style: TextStyle(fontSize: 15, height: 1.4)),
-          const SizedBox(height: 16),
-          if (addrs.isEmpty && error == null)
-            const Text('Адрес не найден. Подключитесь к Wi-Fi или включите точку доступа.',
-                style: TextStyle(color: C.sub)),
-          for (final a in addrs)
-            SelectableText(a,
-                style: const TextStyle(
-                    fontSize: 30, fontWeight: FontWeight.w900, color: C.gold)),
-          const SizedBox(height: 20),
-          if (error != null)
-            Text(error!, style: const TextStyle(color: C.red))
-          else
-            const Row(children: [
-              SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-              SizedBox(width: 12),
-              Text('Жду подключения…', style: TextStyle(color: C.sub)),
-            ]),
+          if (!guestIn) ...[
+            const Text('Скажите другу ваш адрес — он введёт его в поле «Адрес друга».',
+                style: TextStyle(fontSize: 15, height: 1.4)),
+            const SizedBox(height: 16),
+            if (addrs.isEmpty && error == null)
+              const Text('Адрес не найден. Подключитесь к Wi-Fi или включите точку доступа.',
+                  style: TextStyle(color: C.sub)),
+            for (final a in addrs)
+              SelectableText(a,
+                  style: const TextStyle(
+                      fontSize: 30, fontWeight: FontWeight.w900, color: C.gold)),
+            const SizedBox(height: 20),
+            if (error != null)
+              Text(error!, style: const TextStyle(color: C.red))
+            else
+              const Row(children: [
+                SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                SizedBox(width: 12),
+                Text('Жду подключения…', style: TextStyle(color: C.sub)),
+              ]),
+          ] else ...[
+            Text(host.connected ? 'Связь есть.' : 'Связь пропала, жду возвращения друга…',
+                style: TextStyle(
+                    fontSize: 15, color: host.connected ? C.green : C.gold)),
+            const SizedBox(height: 14),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Анализ партии для обоих',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text(
+                  'Значки ходов (блестящий, ошибка, зевок…) и оценка. Включить можно только сейчас, до начала партии.',
+                  style: TextStyle(fontSize: 12.5)),
+              value: analysisOn,
+              onChanged: (v) => setState(() => analysisOn = v),
+            ),
+            const SizedBox(height: 16),
+            ChunkyButton(
+              icon: Icons.play_arrow,
+              label: 'Начать партию (вы — белые)',
+              onPressed: host.connected ? _start : null,
+            ),
+          ],
         ]),
       ),
     );
@@ -201,9 +237,16 @@ class _HostScreenState extends State<_HostScreen> {
 
 /// Партия. [link] == null — на одном устройстве; иначе по сети, [mine] — ваш цвет.
 class FriendGameScreen extends StatefulWidget {
-  final NetLink? link;
+  final NetSession? link;
   final Side? mine;
-  const FriendGameScreen({super.key, this.link, this.mine});
+  final bool started;
+  final bool analysisOn;
+  const FriendGameScreen(
+      {super.key,
+      this.link,
+      this.mine,
+      this.started = true,
+      this.analysisOn = false});
 
   @override
   State<FriendGameScreen> createState() => _FriendGameScreenState();
@@ -221,18 +264,34 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
   bool offered = false;
   String? result;
   String? note;
+  int? viewPly;
+  late bool started = widget.started;
+  late final bool isHost = widget.link?.isHost ?? true;
 
   bool get _net => widget.link != null;
   bool get _white => game.turn == ch.Color.WHITE;
   bool get _myTurn => !_net || (_white == (side == Side.white));
 
   @override
-  bool get canMove => result == null && !game.game_over && _myTurn;
+  bool get canMove => started && result == null && !game.game_over && _myTurn;
+
+  @override
+  bool get canPremove => _net && started && result == null && !game.game_over && !_myTurn;
+
+  @override
+  ch.Color get myColor => side == Side.white ? ch.Color.WHITE : ch.Color.BLACK;
+
+  @override
+  bool get viewingHistory => viewPly != null;
 
   @override
   void initState() {
     super.initState();
     widget.link?.onMessage = _onNet;
+    widget.link?.onChange = () {
+      if (mounted) setState(() {});
+    };
+    if (widget.analysisOn) analysis.setOn(true, sans);
   }
 
   @override
@@ -268,6 +327,7 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
 
   @override
   void onUserMove(ch.Move move) {
+    viewPly = null;
     _push(move);
     widget.link?.send({'t': 'move', 'uci': _lastUci});
     setState(() {});
@@ -280,8 +340,17 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
         final u = m['uci'] as String? ?? '';
         final mv = u.length >= 4 ? moveFromUci(game, u) : null;
         if (mv != null && result == null) {
-          setState(() => _push(mv));
+          setState(() {
+            _push(mv);
+            selected = null;
+            targets = {};
+          });
+          if (result == null) runPremove();
+          if (mounted) setState(() {});
         }
+      case 'start':
+        setState(() => started = true);
+        if (m['an'] == true && !analysis.on) analysis.setOn(true, sans);
       case 'resign':
         setState(() => result = 'Соперник сдался. Вы победили!');
       case 'draw':
@@ -298,8 +367,7 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
       case 'closed':
         if (result == null) {
           setState(() {
-            result = 'Соединение потеряно.';
-            note = 'Друг вышел или пропала сеть.';
+            result = 'Друг вышел из партии.';
           });
         }
     }
@@ -334,6 +402,8 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
       offered = false;
       selected = null;
       targets = {};
+      pre = null;
+      viewPly = null;
       if (_net && swap) side = side == Side.white ? Side.black : Side.white;
     });
     analysis.update(sans);
@@ -370,11 +440,16 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
     return turnFlip && !_white;
   }
 
+  int get shownPly => viewPly ?? sans.length;
+  ch.Chess get shown => viewPly == null ? game : gameAt(sans, viewPly!);
+
   @override
   Widget build(BuildContext context) {
     final String status = result ??
-        (_net
-            ? (_myTurn ? 'Ваш ход.' : 'Ход соперника…')
+        (!started
+            ? 'Ждём, когда хозяин начнёт партию…'
+            : _net
+            ? (_myTurn ? 'Ваш ход.' : 'Ход соперника… (можно выбрать ход заранее)')
             : 'Ход ${_white ? 'белых' : 'чёрных'}.');
     return Scaffold(
       appBar: AppBar(
@@ -382,19 +457,49 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
             ? 'Сеть · вы ${side == Side.white ? 'белыми' : 'чёрными'}'
             : 'Игра на одном экране'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
+      body: GameBody(
         children: [
+          if (_net && !widget.link!.connected && result == null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                  color: C.gold.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(10)),
+              child: const Row(children: [
+                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                SizedBox(width: 10),
+                Expanded(
+                    child: Text('Связь потеряна. Переподключаюсь, партия сохранена…',
+                        style: TextStyle(fontSize: 13))),
+              ]),
+            ),
           BoardView(
-            game: game,
+            game: shown,
             flipped: _flipped,
-            selected: selected,
-            targets: targets,
-            lastMove: last,
-            arrow: arrow,
+            selected: viewPly == null ? selected : null,
+            targets: viewPly == null ? targets : const {},
+            lastMove: lastMoveAt(sans, shownPly),
+            arrow: viewPly == null ? arrow : null,
+            premove: viewPly == null && pre != null ? {...pre!} : const {},
+            badge: analysis.on && shownPly > 0
+                ? analysis.reviews[shownPly - 1]?.mark
+                : null,
+            badgeSq: analysis.on && shownPly > 0
+                ? analysis.reviews[shownPly - 1]?.to
+                : null,
             onTap: handleTap,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          HistoryBar(
+              total: sans.length,
+              viewPly: viewPly,
+              onView: (v) => setState(() {
+                    viewPly = v;
+                    selected = null;
+                    targets = {};
+                  })),
+          const SizedBox(height: 8),
           MessagePanel(
               text: status,
               color: result != null ? C.blue : (_myTurn ? C.green : C.sub)),
@@ -426,6 +531,13 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
               game: game,
               sans: sans,
               showBest: _myTurn && result == null,
+              viewPly: viewPly,
+              canToggle: !_net || (isHost && sans.isEmpty && !started),
+              lockedNote: _net
+                  ? (analysis.on
+                      ? 'Анализ включил хозяин перед партией.'
+                      : 'Анализ в сетевой партии включает хозяин до её начала.')
+                  : null,
               onBest: _showBest,
               onToggle: (v) async {
                 await analysis.setOn(v, sans);

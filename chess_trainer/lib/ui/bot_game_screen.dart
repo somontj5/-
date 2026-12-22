@@ -153,6 +153,7 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
   bool engineOk = false;
   bool _gone = false;
   String status = 'Ваш ход.';
+  int? viewPly;
   OpeningLine? reached;
 
   bool get _userTurn =>
@@ -160,6 +161,16 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
 
   @override
   bool get canMove => !thinking && !game.game_over && _userTurn;
+
+  @override
+  bool get canPremove => thinking && !game.game_over;
+
+  @override
+  ch.Color get myColor =>
+      widget.side == Side.white ? ch.Color.WHITE : ch.Color.BLACK;
+
+  @override
+  bool get viewingHistory => viewPly != null;
 
   @override
   void initState() {
@@ -194,6 +205,7 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
 
   @override
   void onUserMove(ch.Move move) {
+    viewPly = null;
     _push(move);
     _check();
     setState(() {});
@@ -212,7 +224,11 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
     if (!mounted || _gone) return;
     _push(c.move);
     thinking = false;
+    selected = null;
+    targets = {};
     _check();
+    if (mounted) setState(() {});
+    if (!game.game_over) runPremove();
     if (mounted) setState(() {});
   }
 
@@ -246,23 +262,41 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
     setState(() => arrow = [u.substring(0, 2), u.substring(2, 4)]);
   }
 
+  int get shownPly => viewPly ?? sans.length;
+  ch.Chess get shown => viewPly == null ? game : gameAt(sans, viewPly!);
+
   @override
   Widget build(BuildContext context) {
     final mine = widget.side == Side.white ? 'белыми' : 'чёрными';
     return Scaffold(
       appBar: AppBar(title: Text('Партия $mine · ${widget.elo}')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
+      body: GameBody(
         children: [
           BoardView(
-            game: game,
+            game: shown,
             flipped: widget.side == Side.black,
-            selected: selected,
-            targets: targets,
-            lastMove: last,
-            arrow: arrow,
+            selected: viewPly == null ? selected : null,
+            targets: viewPly == null ? targets : const {},
+            lastMove: lastMoveAt(sans, shownPly),
+            arrow: viewPly == null ? arrow : null,
+            premove: viewPly == null && pre != null ? {...pre!} : const {},
+            badge: analysis.on && shownPly > 0
+                ? analysis.reviews[shownPly - 1]?.mark
+                : null,
+            badgeSq: analysis.on && shownPly > 0
+                ? analysis.reviews[shownPly - 1]?.to
+                : null,
             onTap: handleTap,
           ),
+          const SizedBox(height: 8),
+          HistoryBar(
+              total: sans.length,
+              viewPly: viewPly,
+              onView: (v) => setState(() {
+                    viewPly = v;
+                    selected = null;
+                    targets = {};
+                  })),
           const SizedBox(height: 10),
           MessagePanel(
               text: status,
@@ -295,6 +329,7 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
               game: game,
               sans: sans,
               showBest: _userTurn && !game.game_over,
+              viewPly: viewPly,
               onBest: _showBest,
               onToggle: (v) async {
                 await analysis.setOn(v, sans);

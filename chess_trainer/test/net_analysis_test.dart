@@ -7,20 +7,30 @@ import 'package:chess_trainer/logic/net.dart';
 import 'package:chess_trainer/data/lines.dart';
 
 void main() {
-  test('NetLink: хост и гость обмениваются ходами по loopback', () async {
-    final host = NetHost();
-    await host.start(port: 45451);
-    final guest = await NetLink.connect('127.0.0.1', p: 45451);
-    final hostLink = await host.link;
-    final got = Completer<Map<String, dynamic>>();
-    hostLink.onMessage = (m) {
-      if (!got.isCompleted) got.complete(m);
-    };
+  test('NetSession: ходы идут, после обрыва гость переподключается и ничего не теряется', () async {
+    final host = NetSession.host(listenPort: 45452);
+    await host.startHost();
+    final guest = NetSession.guest('127.0.0.1', p: 45452);
+    await guest.joinFirst();
+    await host.firstConnected;
+    final hostGot = <String>[];
+    final guestGot = <String>[];
+    host.onMessage = (m) => hostGot.add(m['uci'] as String);
+    guest.onMessage = (m) => guestGot.add(m['uci'] as String);
     guest.send({'t': 'move', 'uci': 'e2e4'});
-    final m = await got.future.timeout(const Duration(seconds: 5));
-    expect(m['uci'], 'e2e4');
+    await Future.delayed(const Duration(milliseconds: 300));
+    expect(hostGot, ['e2e4']);
+    // обрыв
+    guest.debugKill();
+    host.send({'t': 'move', 'uci': 'e7e5'});
+    guest.send({'t': 'move', 'uci': 'g1f3'});
+    for (var i = 0; i < 40 && (guestGot.isEmpty || hostGot.length < 2); i++) {
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
+    expect(guestGot, ['e7e5']);
+    expect(hostGot, ['e2e4', 'g1f3']);
+    expect(guest.connected && host.connected, isTrue);
     await guest.close();
-    await hostLink.close();
     await host.close();
   });
 
@@ -29,8 +39,8 @@ void main() {
     final m = moveFromUci(g, 'e2e4');
     expect(m, isNotNull);
     expect(moveFromUci(g, 'e2e5'), isNull);
-    expect(markOf(0), Mark.good);
-    expect(markOf(400), Mark.blunder);
+    expect(winPct(0), closeTo(50, 0.01));
+    expect(winPct(300) > 70, isTrue);
   });
 
 }

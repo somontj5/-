@@ -2,6 +2,7 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
 
 import '../logic/analysis.dart';
+import 'mark_style.dart';
 import 'theme.dart';
 
 /// Полоса оценки: белая часть растёт, если у белых перевес.
@@ -30,13 +31,6 @@ class EvalBar extends StatelessWidget {
   }
 }
 
-Color markColor(Mark m) => switch (m) {
-      Mark.good => C.green,
-      Mark.inaccuracy => C.gold,
-      Mark.mistake => const Color(0xFFE88A3C),
-      Mark.blunder => C.red,
-    };
-
 /// Панель анализа «на ходу»: оценка, разбор последнего хода, лучший ход
 /// и список главных ошибок.
 class AnalysisPanel extends StatelessWidget {
@@ -44,6 +38,9 @@ class AnalysisPanel extends StatelessWidget {
   final ch.Chess game;
   final List<String> sans;
   final bool showBest;
+  final bool canToggle;
+  final int? viewPly;
+  final String? lockedNote;
   final VoidCallback onBest;
   final void Function(bool) onToggle;
 
@@ -55,6 +52,9 @@ class AnalysisPanel extends StatelessWidget {
     required this.onToggle,
     required this.onBest,
     this.showBest = true,
+    this.canToggle = true,
+    this.viewPly,
+    this.lockedNote,
   });
 
   String? get _bestSan {
@@ -67,7 +67,8 @@ class AnalysisPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final last = sans.isEmpty ? null : a.reviews[sans.length - 1];
+    final shownPly = viewPly ?? sans.length;
+    final last = shownPly == 0 ? null : a.reviews[shownPly - 1];
     final worst = a.worst.take(4).toList();
     final best = _bestSan;
     return Container(
@@ -82,8 +83,16 @@ class AnalysisPanel extends StatelessWidget {
           const Expanded(
               child: Text('Анализ партии',
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16))),
-          Switch(value: a.on, onChanged: a.starting ? null : onToggle),
+          Switch(
+              value: a.on,
+              onChanged: (a.starting || !canToggle) ? null : onToggle),
         ]),
+        if (lockedNote != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(lockedNote!,
+                style: const TextStyle(color: C.sub, fontSize: 12.5)),
+          ),
         if (a.unavailable)
           const Text('Движок недоступен на этом устройстве.',
               style: TextStyle(color: C.red, fontSize: 13)),
@@ -100,18 +109,25 @@ class AnalysisPanel extends StatelessWidget {
                   ? 'Считаю…'
                   : 'Оценка: ${evalText(a.whiteCp!)} (плюс — лучше белым)',
               style: const TextStyle(color: C.sub, fontSize: 13)),
-          if (last != null && last.mark != Mark.good) ...[
+          if (last != null) ...[
             const SizedBox(height: 6),
-            Text.rich(TextSpan(children: [
-              TextSpan(
-                  text: '${markWord(last.mark)}: ${last.label}. ',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800, color: markColor(last.mark))),
-              if (last.bestSan != null)
-                TextSpan(text: 'Лучше было ${last.bestSan}.'),
-            ]), style: const TextStyle(fontSize: 14, height: 1.3)),
+            Row(children: [
+              MarkBadge(mark: last.mark, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(
+                      text: '${markWord(last.mark)}: ${last.label}. ',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: markColor(last.mark))),
+                  if (isBad(last.mark) && last.bestSan != null)
+                    TextSpan(text: 'Лучше было ${last.bestSan}.'),
+                ]), style: const TextStyle(fontSize: 14, height: 1.3)),
+              ),
+            ]),
           ],
-          if (showBest && best != null) ...[
+          if (showBest && best != null && viewPly == null) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,

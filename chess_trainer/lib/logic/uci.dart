@@ -11,6 +11,14 @@ class EngineResult {
   const EngineResult(this.cp, this.best, this.pv);
 }
 
+/// Одна линия анализа (MultiPV).
+class EngLine {
+  final int cp;
+  final String best;
+  final String pv;
+  const EngLine(this.cp, this.best, this.pv);
+}
+
 /// Stockfish 11, запущенный отдельным процессом (см. MainActivity.kt).
 /// Если движка нет (тесты, веб), [start] возвращает false, а приложение
 /// переходит на встроенный простой бот.
@@ -113,6 +121,64 @@ class UciEngine {
         done.complete(null);
       } else {
         done.complete(EngineResult(cp.clamp(-1000, 1000), best, pv));
+      }
+    });
+    return done.future;
+  }
+
+  int _mpv = 1;
+
+  /// Анализ с несколькими лучшими линиями. Оценка — для стороны, которая ходит;
+  /// мат кодируется как ±(10000 − число ходов).
+  Future<List<EngLine>> analyseMulti(String fen,
+      {int ms = 500, int lines = 3}) {
+    final done = Completer<List<EngLine>>();
+    _lock = _lock.then((_) async {
+      if (!ready) {
+        done.complete(const []);
+        return;
+      }
+      if (_mpv != lines) {
+        _send('setoption name MultiPV value $lines');
+        _mpv = lines;
+      }
+      final got = <int, EngLine>{};
+      final end = Completer<String?>();
+      final sub = _ctrl.stream.listen((l) {
+        if (l.startsWith('info ') &&
+            l.contains(' score ') &&
+            !l.contains('bound')) {
+          final k = int.tryParse(
+                  RegExp(r' multipv (\d+)').firstMatch(l)?.group(1) ?? '1') ??
+              1;
+          final c = RegExp(r'score cp (-?\d+)').firstMatch(l);
+          final mt = RegExp(r'score mate (-?\d+)').firstMatch(l);
+          int? cp;
+          if (c != null) {
+            cp = int.parse(c.group(1)!);
+          } else if (mt != null) {
+            final n = int.parse(mt.group(1)!);
+            cp = n > 0 ? 10000 - n : -10000 - n;
+          }
+          final p = RegExp(r' pv (.+)$').firstMatch(l);
+          if (cp != null && p != null) {
+            final pv = p.group(1)!;
+            got[k] = EngLine(cp, pv.split(' ').first, pv);
+          }
+        } else if (l.startsWith('bestmove')) {
+          if (!end.isCompleted) end.complete(l.split(' ')[1]);
+        }
+      });
+      _send('position fen $fen');
+      _send('go movetime $ms');
+      final best = await end.future
+          .timeout(Duration(milliseconds: ms + 4000), onTimeout: () => null);
+      await sub.cancel();
+      if (best == null || best == '(none)') {
+        done.complete(const []);
+      } else {
+        final keys = got.keys.toList()..sort();
+        done.complete([for (final k in keys) got[k]!]);
       }
     });
     return done.future;
