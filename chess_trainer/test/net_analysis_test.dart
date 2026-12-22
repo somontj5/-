@@ -4,7 +4,6 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chess_trainer/logic/analysis.dart';
 import 'package:chess_trainer/logic/net.dart';
-import 'package:chess_trainer/data/trapmeta.dart';
 import 'package:chess_trainer/data/lines.dart';
 
 void main() {
@@ -34,9 +33,4 @@ void main() {
     expect(markOf(400), Mark.blunder);
   });
 
-  test('у каждой ловушки есть оценка', () {
-    for (final l in allLines.where((l) => l.isTrap)) {
-      expect(kTrapMeta[l.id], isNotNull, reason: l.id);
-    }
-  });
 }

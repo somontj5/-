@@ -23,7 +23,7 @@ void main() {
         await t.tap(find.text(label).last);
         await t.pump(const Duration(milliseconds: 300));
       }
-      for (final id in ['o_w_italian', 't_legal', 't_opera', 't_w_qg_20', 'o_b_najdorf', 'o_w_danish', 'o_b_latvian', 't_b_kid_17']) {
+      for (final id in ['o_w_italian', 't_legal', 't_opera', 't_lasker', 'o_b_najdorf', 'o_w_danish', 'o_b_latvian', 't_fishing']) {
         final l = allLines.firstWhere((x) => x.id == id);
         for (final w in [LineScreen(line: l), TrainScreen(line: l)]) {
           await t.pumpWidget(MaterialApp(theme: buildTheme(), home: w));
