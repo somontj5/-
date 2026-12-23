@@ -25,8 +25,7 @@ class LinePath {
   final List<String> moves;
   final int diverge;
   final int? rejoin;
-  final bool view;
-  const LinePath(this.moves, this.diverge, this.rejoin, {this.view = false});
+  const LinePath(this.moves, this.diverge, this.rejoin);
 
   bool get isMain => diverge < 0;
 
@@ -71,20 +70,13 @@ class OpeningLine {
   /// «Зачем»: идея, план, типичная ошибка соперника.
   (String, String, String)? get why => kWhy[id];
 
-  List<String> get viewTexts => kViews[id] ?? const [];
-
   /// Пути, которые учатся: главный и боковые.
   late final List<LinePath> pathInfo = [
     LinePath(moves, -1, null),
-    for (var i = 1; i < paths.length; i++) _info(paths[i], false),
+    for (var i = 1; i < paths.length; i++) _info(paths[i]),
   ];
 
-  /// Дополнительные пути только для просмотра.
-  late final List<LinePath> viewInfo = [
-    for (final v in viewTexts) _info(_pathOf(v), true),
-  ];
-
-  LinePath _info(List<String> p, bool view) {
+  LinePath _info(List<String> p) {
     var d = 0;
     while (d < p.length &&
         d < moves.length &&
@@ -99,7 +91,7 @@ class OpeningLine {
       }
       if (k < p.length) r = k;
     }
-    return LinePath(p, d, r, view: view);
+    return LinePath(p, d, r);
   }
 
   List<String> _pathOf(String v) {

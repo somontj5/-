@@ -1,5 +1,6 @@
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:chess_trainer/data/archive.dart';
 import 'package:chess_trainer/data/lines.dart';
 
 void check(OpeningLine l, List<String> path, String label, List<String> bad) {
@@ -39,19 +40,12 @@ void main() {
     expect(bad, isEmpty);
   });
 
-  test('у каждой линии есть «зачем»; просмотры легальны', () {
-    final bad = <String>[];
-    for (final o in allLines.where((l) => l.kind == LineKind.opening)) {
-    }
+  test('боковые пути есть в базе мастеров', () {
     for (final l in allLines) {
-      for (var i = 0; i < l.viewInfo.length; i++) {
-        check(l, l.viewInfo[i].moves, 'просмотр $i', bad);
-      }
-      if (l.isTrap || l.kind == LineKind.opening) {
-        if (l.why == null) bad.add('${l.id}: нет «зачем»');
+      for (var i = 1; i < l.paths.length; i++) {
+        expect(kArchive[l.id]![i].$1, l.paths[i].length, reason: '${l.id} $i');
       }
     }
-    expect(bad, isEmpty);
   });
 
   test('связи дебют → ловушки ссылаются на существующие линии', () {

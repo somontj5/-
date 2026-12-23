@@ -2,6 +2,7 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/archive.dart';
 import '../data/lines.dart';
 import '../data/trapmeta.dart';
 import '../logic/engine.dart';
@@ -23,11 +24,8 @@ class LineScreen extends StatefulWidget {
 
 Color zoneColor(int z) => z == 1 ? C.gold : (z == 2 ? C.blue : C.sub);
 
-String pathTitle(OpeningLine l, int i) {
-  final learn = l.pathInfo.length;
-  if (i < learn) return i == 0 ? 'Главный путь' : 'Боковой путь $i';
-  return 'Для просмотра ${i - learn + 1}';
-}
+String pathTitle(OpeningLine l, int i) =>
+    i == 0 ? 'Главный путь' : 'Боковой путь $i';
 
 /// Пояснение к пути: с какого хода отличие и где снова как в главном.
 String pathExplain(OpeningLine l, LinePath p) {
@@ -49,10 +47,9 @@ class _LineScreenState extends State<LineScreen> {
   late int _path;
 
   OpeningLine get l => widget.line;
-  List<LinePath> get infos => [...l.pathInfo, ...l.viewInfo];
+  List<LinePath> get infos => l.pathInfo;
   LinePath get cur => infos[_path];
   List<String> get mv => cur.moves;
-  bool get _isView => _path >= l.pathInfo.length;
 
   @override
   void initState() {
@@ -105,7 +102,7 @@ class _LineScreenState extends State<LineScreen> {
               child: Wrap(spacing: 6, runSpacing: 4, children: [
                 for (var i = 0; i < all.length; i++)
                   ChoiceChip(
-                    avatar: i < l.pathInfo.length && progress.pathDone(l.id, i)
+                    avatar: progress.pathDone(l.id, i)
                         ? const Icon(Icons.star_rounded, size: 16, color: C.gold)
                         : null,
                     label: Text(pathTitle(l, i)),
@@ -119,11 +116,18 @@ class _LineScreenState extends State<LineScreen> {
             ),
           const SizedBox(height: 8),
           PathBanner(
-            title: pathTitle(l, _path) + (_isView ? ' (без звёзд)' : ''),
+            title: pathTitle(l, _path),
             text: pathExplain(l, cur),
             zone: _step > 0 ? z : 0,
             isMain: cur.isMain,
           ),
+          if (archiveText(l.id, _path) case final a?)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(a,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: C.sub)),
+            ),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -224,9 +228,9 @@ class _LineScreenState extends State<LineScreen> {
           const SizedBox(height: 14),
           ChunkyButton(
             icon: Icons.play_arrow_rounded,
-            label: _isView ? 'Тренировка' : 'Тренировать: ${pathTitle(l, _path)}',
+            label: 'Тренировать: ${pathTitle(l, _path)}',
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => TrainScreen(line: l, path: _isView ? null : _path))),
+                builder: (_) => TrainScreen(line: l, path: _path))),
           ),
           if (l.theme != null) ...[
             const SizedBox(height: 6),

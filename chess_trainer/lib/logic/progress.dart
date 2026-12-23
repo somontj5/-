@@ -70,6 +70,9 @@ class Progress extends ChangeNotifier {
       } catch (_) {
         _data.clear();
       }
+      // 1.7: из королевского гамбита убран путь 3...Be7 (его нет в архиве).
+      final kg = _data['o_w_kg'];
+      if (kg != null && kg.streaks.length == 3) kg.streaks.removeAt(1);
     }
     notifyListeners();
   }

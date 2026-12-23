@@ -1,4 +1,6 @@
 /// Боковые ответы соперника, связь дебютов с ловушками и темы задач.
+/// Боковой путь добавляется только если он есть в базе мастеров Lichess
+/// (проверка: tools/masters.py, цифры партий — data/archive.dart).
 /// Вариант записывается от хода, на котором соперник свернул с главной линии:
 /// `3...Nf6 4.Nc3 Be7` — всё до этого хода берётся из главной линии.
 library;
@@ -53,7 +55,7 @@ const Map<String, List<String>> kVariations = {
   'o_w_evans': ['5...Be7 6.d4 Na5', '4...Bb6 5.a4 a6 6.Nc3'],
   'o_w_ruy': ['3...Nf6 4.O-O Nxe4 5.d4 Nd6 6.Bxc6 dxc6 7.dxe5 Nf5 8.Qxd8+ Kxd8 9.Nc3'],
   'o_w_scotch': ['4...Bc5 5.Be3 Qf6 6.c3 Nge7', '4...Qh4 5.Nc3 Bb4'],
-  'o_w_kg': ['3...Be7 4.Bc4 Bh4+ 5.g3 fxg3 6.O-O', '3...Nf6 4.e5 Nh5'],
+  'o_w_kg': ['3...Nf6 4.e5 Nh5'],
   'o_w_alapin': ['2...Nf6 3.e5 Nd5 4.d4 cxd4'],
   'o_w_open': ['5...Nc6 6.Bg5 e6 7.Qd2'],
   'o_w_qg': ['4...Nbd7 5.e3'],
@@ -74,11 +76,4 @@ const Map<String, List<String>> kVariations = {
   'o_b_italian': ['4.b4 Bb6 5.a4 a6 6.Nc3'],
   'o_b_twoknights': ['4.d3 Be7'],
   'o_b_ruy': ['4.Bxc6 dxc6'],
-};
-
-/// Дополнительные пути только для просмотра (в тренировке не засчитываются).
-const Map<String, List<String>> kViews = {
-  'o_w_evans': ['7...dxc3 8.Qb3 Qf6 9.e5 Qg6 10.Nxc3 Nge7'],
-  'o_w_kg': ['5...Qe7 6.d4', '3...d6 4.d4'],
-  'o_b_twoknights': ['4.d4 exd4 5.e5 d5 6.Bb5'],
 };
