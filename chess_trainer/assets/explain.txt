@@ -842,7 +842,7 @@ e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4	Чёрные принимают пригл�
 e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3	Белые закрываются пешкой.
 e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3	Конь бьёт пешку: казалось бы, белые теряют ладью h1.
 e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3	Ключевой ответ: конь нападает на ферзя, и чёрным не до ладьи.
-e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5	Ферзь отступает, оставаясь в связке с конём g3.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5	Ферзь уходит на h5: если пешка h2 возьмёт коня g3, откроется вертикаль h и ферзь заберёт ладью h1.
 e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5	Конь берёт пешку и грозит на c7.
 e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5 Bg4	Слон связывает коня f3.
 e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5 Bg4 Nf4	Белые нападают на ферзя.

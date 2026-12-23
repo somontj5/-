@@ -323,6 +323,11 @@ class LiveAnalysis extends ChangeNotifier {
       starting = true;
       notifyListeners();
       final ok = await az.start();
+      // Экран закрыли, пока движок запускался: не оставляем процесс висеть.
+      if (_disposed) {
+        await az.stop();
+        return;
+      }
       starting = false;
       if (!ok) {
         unavailable = true;

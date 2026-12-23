@@ -38,7 +38,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Future<void> _run() async {
-    setState(() => finished = false);
+    if (finished) setState(() => finished = false);
     if (a.on) {
       await a.update(sans);
     } else {
@@ -259,7 +259,7 @@ class EvalGraph extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown: (d) {
+        onTapUp: (d) {
           if (length > 0) {
             onTap((d.localPosition.dx / box.maxWidth * length).round());
           }
