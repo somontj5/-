@@ -3,20 +3,26 @@ import 'package:flutter/services.dart';
 
 import 'data/explain.dart';
 import 'data/lines.dart';
+import 'logic/games.dart';
 import 'logic/progress.dart';
 import 'logic/puzzles.dart';
+import 'ui/analysis_tab.dart';
 import 'ui/bot_game_screen.dart';
+import 'ui/friend_screen.dart';
 import 'ui/line_screen.dart';
+import 'ui/progress_tab.dart';
 import 'ui/puzzle_screen.dart';
 import 'ui/theme.dart';
 
 final progress = Progress();
 final puzzles = PuzzleStore();
+final games = GameStore();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await progress.load();
   await puzzles.load();
+  await games.load();
   await Explain.load();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
@@ -53,19 +59,29 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      const LineList(kind: LineKind.trap),
-      const LineList(kind: LineKind.opening),
-      const PuzzleHome(),
-      const BotSetup(),
+    const pages = [
+      _Tabbed(
+        title: 'Учить',
+        tabs: ['Дебюты', 'Ловушки'],
+        children: [
+          LineList(kind: LineKind.opening),
+          LineList(kind: LineKind.trap),
+        ],
+      ),
+      PuzzleHome(),
+      _Tabbed(
+        title: 'Играть',
+        tabs: ['С ботом', 'С другом'],
+        children: [BotSetup(), FriendHome(embedded: true)],
+      ),
+      AnalysisTab(),
+      ProgressTab(),
     ];
     return Scaffold(
       body: SafeArea(child: pages[_tab]),
       bottomNavigationBar: ListenableBuilder(
         listenable: Listenable.merge([progress, puzzles]),
         builder: (context, _) {
-          int due(LineKind k) =>
-              progress.dueLines.where((l) => l.kind == k).length;
           Widget icon(IconData i, int n) => n > 0
               ? Badge(
                   label: Text('$n'),
@@ -78,19 +94,49 @@ class _HomeScreenState extends State<HomeScreen> {
             onDestinationSelected: (i) => setState(() => _tab = i),
             destinations: [
               NavigationDestination(
-                  icon: icon(Icons.bolt, due(LineKind.trap)), label: 'Ловушки'),
-              NavigationDestination(
-                  icon: icon(Icons.menu_book, due(LineKind.opening)),
-                  label: 'Дебюты'),
+                  icon: icon(Icons.school, progress.dueLines.length),
+                  label: 'Учить'),
               NavigationDestination(
                   icon: icon(Icons.extension, puzzles.dueCount),
                   label: 'Задачи'),
               const NavigationDestination(
-                  icon: Icon(Icons.smart_toy), label: 'Бот'),
+                  icon: Icon(Icons.sports_esports), label: 'Играть'),
+              const NavigationDestination(
+                  icon: Icon(Icons.analytics), label: 'Анализ'),
+              const NavigationDestination(
+                  icon: Icon(Icons.insights), label: 'Прогресс'),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+/// Раздел с вкладками наверху.
+class _Tabbed extends StatelessWidget {
+  final String title;
+  final List<String> tabs;
+  final List<Widget> children;
+  const _Tabbed(
+      {required this.title, required this.tabs, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      key: ValueKey(title),
+      length: tabs.length,
+      child: Column(children: [
+        TabBar(
+          labelColor: C.green,
+          unselectedLabelColor: C.sub,
+          indicatorColor: C.green,
+          labelStyle:
+              const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          tabs: [for (final t in tabs) Tab(text: t)],
+        ),
+        Expanded(child: TabBarView(children: children)),
+      ]),
     );
   }
 }
@@ -111,9 +157,6 @@ class LineList extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
           children: [
-            Text(isTrap ? 'Ловушки' : 'Дебюты',
-                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 10),
             _Summary(
               learned: learned,
               total: lines.length,

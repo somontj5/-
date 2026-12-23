@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import '../data/lines.dart';
 import '../logic/analysis.dart';
 import '../logic/engine.dart';
+import '../logic/games.dart';
 import '../logic/uci.dart';
-import '../main.dart' show progress;
+import '../main.dart' show games, progress;
 import 'analysis_panel.dart';
 import 'board.dart';
-import 'friend_screen.dart';
+import 'review_screen.dart';
 import 'theme.dart';
 
 class BotSetup extends StatefulWidget {
@@ -31,9 +32,6 @@ class _BotSetupState extends State<BotSetup> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
           children: [
-            const Text('Игра с ботом',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -82,34 +80,6 @@ class _BotSetupState extends State<BotSetup> {
               label: 'Играть чёрными',
               onPressed: () => _start(Side.black),
             ),
-            const SizedBox(height: 14),
-            ChunkyButton(
-              primary: false,
-              icon: Icons.people,
-              label: 'Игра с другом',
-              onPressed: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => const FriendHome())),
-            ),
-            const SizedBox(height: 28),
-            TextButton.icon(
-              icon: const Icon(Icons.delete_outline, color: C.sub),
-              label: const Text('Сбросить весь прогресс',
-                  style: TextStyle(color: C.sub)),
-              onPressed: () async {
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (c) => AlertDialog(
-                    title: const Text('Сбросить прогресс?'),
-                    content: const Text('Все серии и выученные линии будут обнулены.'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Нет')),
-                      TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Сбросить', style: TextStyle(color: C.red))),
-                    ],
-                  ),
-                );
-                if (ok == true) progress.reset();
-              },
-            ),
           ],
         );
       },
@@ -155,6 +125,18 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
   String status = 'Ваш ход.';
   int? viewPly;
   OpeningLine? reached;
+  final String gameId = SavedGame.newId();
+
+  void _save() => games.save(SavedGame(
+      id: gameId,
+      title: 'Бот ${widget.elo} · вы ${widget.side == Side.white ? 'белыми' : 'чёрными'}',
+      result: game.game_over ? status : '',
+      white: widget.side == Side.white,
+      sans: sans));
+
+  void _review() => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) =>
+          ReviewScreen(sans: List.of(sans), white: widget.side == Side.white)));
 
   bool get _userTurn =>
       (game.turn == ch.Color.WHITE) == (widget.side == Side.white);
@@ -254,6 +236,7 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
         }
       }
     }
+    _save();
   }
 
   void _showBest() {
@@ -336,6 +319,15 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
               },
             ),
           ),
+          if (sans.length >= 2) ...[
+            const SizedBox(height: 12),
+            ChunkyButton(
+              primary: false,
+              icon: Icons.analytics_outlined,
+              label: 'Разбор партии',
+              onPressed: thinking ? null : _review,
+            ),
+          ],
           const SizedBox(height: 12),
           Row(children: [
             Expanded(

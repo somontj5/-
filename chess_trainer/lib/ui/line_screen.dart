@@ -45,6 +45,7 @@ String pathExplain(OpeningLine l, LinePath p) {
 
 class _LineScreenState extends State<LineScreen> {
   int _step = 0;
+  int _tab = 0; // 0 объяснение, 1 ходы, 2 о линии
   late int _path;
 
   OpeningLine get l => widget.line;
@@ -82,168 +83,184 @@ class _LineScreenState extends State<LineScreen> {
           ..add(m.toAlgebraic);
       }
     }
-    final z = _step > 0 ? cur.zone(_step - 1) : 0;
-    final all = infos;
+    // Доска не выше половины экрана: объяснение видно без прокрутки.
+    final boardMax =
+        (MediaQuery.sizeOf(context).height * 0.47).clamp(260.0, 560.0);
     return Scaffold(
       appBar: AppBar(title: Text(l.title)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
         children: [
-          BoardView(
-            game: g,
-            flipped: l.side == Side.black,
-            lastMove: last,
-            onTap: (_) {},
-          ),
-          if (all.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Wrap(spacing: 6, runSpacing: 4, children: [
-                for (var i = 0; i < all.length; i++)
-                  ChoiceChip(
-                    avatar: progress.pathDone(l.id, i)
-                        ? const Icon(Icons.star_rounded, size: 16, color: C.gold)
-                        : null,
-                    label: Text(pathTitle(l, i)),
-                    selected: _path == i,
-                    onSelected: (_) => setState(() {
-                      _path = i;
-                      _step = 0;
-                    }),
-                  ),
-              ]),
-            ),
-          const SizedBox(height: 8),
-          PathBanner(
-            title: pathTitle(l, _path),
-            text: pathExplain(l, cur),
-            zone: _step > 0 ? z : 0,
-            isMain: cur.isMain,
-          ),
-          if (archiveText(l.id, _path) case final a?)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(a,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: C.sub)),
-            ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              IconButton.filledTonal(
-                  onPressed: _step > 0 ? () => setState(() => _step = 0) : null,
-                  icon: const Icon(Icons.first_page)),
-              IconButton.filledTonal(
-                  onPressed: _step > 0 ? () => setState(() => _step--) : null,
-                  icon: const Icon(Icons.chevron_left)),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(_step == 0 ? 'Начало' : _label(_step - 1),
-                    style: Theme.of(context).textTheme.titleMedium),
+          Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: boardMax),
+              child: BoardView(
+                game: g,
+                flipped: l.side == Side.black,
+                lastMove: last,
+                onTap: (_) {},
               ),
-              IconButton.filledTonal(
-                  onPressed: _step < mv.length ? () => setState(() => _step++) : null,
-                  icon: const Icon(Icons.chevron_right)),
-              IconButton.filledTonal(
-                  onPressed: _step < mv.length
-                      ? () => setState(() => _step = mv.length)
-                      : null,
-                  icon: const Icon(Icons.last_page)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          HistoryBar(
+              total: mv.length,
+              viewPly: _step == mv.length ? null : _step,
+              onView: (v) => setState(() => _step = v ?? mv.length)),
+          const SizedBox(height: 8),
+          SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Объяснение')),
+              ButtonSegment(value: 1, label: Text('Ходы')),
+              ButtonSegment(value: 2, label: Text('О линии')),
             ],
+            selected: {_tab},
+            onSelectionChanged: (v) => setState(() => _tab = v.first),
           ),
-          const SizedBox(height: 6),
-          if (_step > 0)
-            ExplainCard(
-                moves: mv, ply: _step - 1, mine: l.isUserPly(_step - 1))
-          else
-            const MessagePanel(
-                text: 'Листайте ходы стрелками: у каждого есть объяснение.'),
-          const SizedBox(height: 12),
-          Text(l.summary,
-              style: const TextStyle(fontSize: 15, height: 1.35, color: C.text)),
-          if (l.outcome.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('Итог: ${l.outcome}',
-                style: const TextStyle(fontWeight: FontWeight.w800, color: C.green)),
-          ],
-          if (kTrapMeta[l.id] != null) ...[
-            const SizedBox(height: 10),
-            FadeIn(child: TrapMetaCard(meta: kTrapMeta[l.id]!)),
-          ],
           const SizedBox(height: 10),
-          Wrap(spacing: 4, runSpacing: 2, children: [
-            for (var i = 0; i < mv.length; i++)
-              ChoiceChip(
-                label: Text(_label(i),
-                    style: TextStyle(
-                        color: cur.zone(i) == 0 ? null : zoneColor(cur.zone(i)),
-                        fontWeight: cur.zone(i) == 0 ? null : FontWeight.w800)),
-                side: cur.zone(i) == 0
-                    ? null
-                    : BorderSide(color: zoneColor(cur.zone(i)), width: 1.5),
-                selected: _step == i + 1,
-                onSelected: (_) => setState(() => _step = i + 1),
-              ),
-          ]),
-          if (!cur.isMain)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Wrap(spacing: 14, children: [
-                _legend(C.sub, 'как в главном'),
-                _legend(C.gold, 'отличие'),
-                if (cur.rejoin != null) _legend(C.blue, 'снова как в главном'),
-              ]),
-            ),
-          const SizedBox(height: 16),
-          ListenableBuilder(
-            listenable: progress,
-            builder: (_, __) => Column(children: [
-              StarsRow(
-                  n: progress.starsOf(l.id),
-                  total: progress.totalStars(l.id),
-                  size: l.paths.length > 3 ? 20 : 26),
-              const SizedBox(height: 6),
-              Text(
-                progress.isLearned(l.id)
-                    ? 'Выучено. ${progress.isDue(l.id) ? 'Пора повторить!' : 'Повтор через ${progress.daysLeft(l.id)} дн.'}'
-                    : 'Звёзды: ${progress.starsOf(l.id)} из ${progress.totalStars(l.id)}. '
-                        'Каждый путь — 3 чистых прохода подряд.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: C.sub, fontWeight: FontWeight.w700),
-              ),
-              if (!l.isTrap && progress.unlockedBy(l.id).isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    'Открывает ловушки: ${progress.unlockedBy(l.id).map((t) => t.title).join(', ')}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: C.blue, fontSize: 13),
-                  ),
-                ),
-            ]),
-          ),
-          const SizedBox(height: 14),
-          ChunkyButton(
+          ...switch (_tab) {
+            0 => _explainTab(),
+            1 => _movesTab(),
+            _ => _aboutTab(),
+          },
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+          child: ChunkyButton(
             icon: Icons.play_arrow_rounded,
             label: 'Тренировать: ${pathTitle(l, _path)}',
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                 builder: (_) => TrainScreen(line: l, path: _path))),
           ),
-          if (l.theme != null) ...[
-            const SizedBox(height: 6),
-            ChunkyButton(
-              primary: false,
-              icon: Icons.extension,
-              label: 'Задачи: ${puzzleThemes[l.theme]}',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => PuzzleScreen(theme: l.theme))),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
+
+  Widget _paths() => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Wrap(spacing: 6, runSpacing: 4, children: [
+          for (var i = 0; i < infos.length; i++)
+            ChoiceChip(
+              avatar: progress.pathDone(l.id, i)
+                  ? const Icon(Icons.star_rounded, size: 16, color: C.gold)
+                  : null,
+              label: Text(pathTitle(l, i)),
+              selected: _path == i,
+              onSelected: (_) => setState(() {
+                _path = i;
+                _step = 0;
+              }),
+            ),
+        ]),
+      );
+
+  List<Widget> _explainTab() => [
+        if (infos.length > 1) _paths(),
+        if (_step > 0)
+          ExplainCard(moves: mv, ply: _step - 1, mine: l.isUserPly(_step - 1))
+        else
+          const MessagePanel(
+              text: 'Листайте ходы стрелками: у каждого есть объяснение.'),
+      ];
+
+  List<Widget> _movesTab() => [
+        if (infos.length > 1) _paths(),
+        PathBanner(
+          title: pathTitle(l, _path),
+          text: pathExplain(l, cur),
+          zone: _step > 0 ? cur.zone(_step - 1) : 0,
+          isMain: cur.isMain,
+        ),
+        if (archiveText(l.id, _path) case final a?)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(a,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: C.sub)),
+          ),
+        const SizedBox(height: 10),
+        Wrap(spacing: 4, runSpacing: 2, children: [
+          for (var i = 0; i < mv.length; i++)
+            ChoiceChip(
+              label: Text(_label(i),
+                  style: TextStyle(
+                      color: cur.zone(i) == 0 ? null : zoneColor(cur.zone(i)),
+                      fontWeight: cur.zone(i) == 0 ? null : FontWeight.w800)),
+              side: cur.zone(i) == 0
+                  ? null
+                  : BorderSide(color: zoneColor(cur.zone(i)), width: 1.5),
+              selected: _step == i + 1,
+              onSelected: (_) => setState(() => _step = i + 1),
+            ),
+        ]),
+        if (!cur.isMain)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(spacing: 14, children: [
+              _legend(C.sub, 'как в главном'),
+              _legend(C.gold, 'отличие'),
+              if (cur.rejoin != null) _legend(C.blue, 'снова как в главном'),
+            ]),
+          ),
+      ];
+
+  List<Widget> _aboutTab() => [
+        Text(l.summary,
+            style: const TextStyle(fontSize: 15, height: 1.35, color: C.text)),
+        if (l.outcome.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Итог: ${l.outcome}',
+              style:
+                  const TextStyle(fontWeight: FontWeight.w800, color: C.green)),
+        ],
+        if (kTrapMeta[l.id] != null) ...[
+          const SizedBox(height: 10),
+          FadeIn(child: TrapMetaCard(meta: kTrapMeta[l.id]!)),
+        ],
+        const SizedBox(height: 16),
+        ListenableBuilder(
+          listenable: progress,
+          builder: (_, __) => Column(children: [
+            StarsRow(
+                n: progress.starsOf(l.id),
+                total: progress.totalStars(l.id),
+                size: l.paths.length > 3 ? 20 : 26),
+            const SizedBox(height: 6),
+            Text(
+              progress.isLearned(l.id)
+                  ? 'Выучено. ${progress.isDue(l.id) ? 'Пора повторить!' : 'Повтор через ${progress.daysLeft(l.id)} дн.'}'
+                  : 'Звёзды: ${progress.starsOf(l.id)} из ${progress.totalStars(l.id)}. '
+                      'Каждый путь — 3 чистых прохода подряд.',
+              textAlign: TextAlign.center,
+              style:
+                  const TextStyle(color: C.sub, fontWeight: FontWeight.w700),
+            ),
+            if (!l.isTrap && progress.unlockedBy(l.id).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Открывает ловушки: ${progress.unlockedBy(l.id).map((t) => t.title).join(', ')}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: C.blue, fontSize: 13),
+                ),
+              ),
+          ]),
+        ),
+        if (l.theme != null) ...[
+          const SizedBox(height: 14),
+          ChunkyButton(
+            primary: false,
+            icon: Icons.extension,
+            label: 'Задачи: ${puzzleThemes[l.theme]}',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => PuzzleScreen(theme: l.theme))),
+          ),
+        ],
+      ];
 
   Widget _legend(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
         Container(

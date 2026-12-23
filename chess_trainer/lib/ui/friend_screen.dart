@@ -5,14 +5,19 @@ import 'package:flutter/material.dart';
 
 import '../data/lines.dart';
 import '../logic/analysis.dart';
+import '../logic/games.dart';
 import '../logic/net.dart';
+import '../main.dart' show games;
 import 'analysis_panel.dart';
 import 'board.dart';
+import 'review_screen.dart';
 import 'theme.dart';
 
 /// Игра с другом: на одном устройстве или по локальной сети (Wi-Fi / точка доступа).
 class FriendHome extends StatefulWidget {
-  const FriendHome({super.key});
+  /// Внутри вкладки «Играть» — без своей шапки.
+  final bool embedded;
+  const FriendHome({super.key, this.embedded = false});
 
   @override
   State<FriendHome> createState() => _FriendHomeState();
@@ -65,7 +70,9 @@ class _FriendHomeState extends State<FriendHome> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Игра с другом')),
+      appBar: widget.embedded
+          ? null
+          : AppBar(title: const Text('Игра с другом')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
         children: [
@@ -266,6 +273,22 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
   String? note;
   int? viewPly;
   late bool started = widget.started;
+  String gameId = SavedGame.newId();
+
+  void _save() => games.save(_record());
+
+  SavedGame _record() => SavedGame(
+      id: gameId,
+      title: _net
+          ? 'По сети · вы ${side == Side.white ? 'белыми' : 'чёрными'}'
+          : 'С другом на одном экране',
+      result: result ?? '',
+      white: !_net || side == Side.white,
+      sans: List.of(sans));
+
+  void _review() => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ReviewScreen(
+          sans: List.of(sans), white: !_net || side == Side.white)));
   late final bool isHost = widget.link?.isHost ?? true;
 
   bool get _net => widget.link != null;
@@ -296,6 +319,11 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
 
   @override
   void dispose() {
+    // Итог без хода (сдача, ничья) тоже попадает в историю.
+    if (result != null && sans.isNotEmpty) {
+      final g = _record();
+      WidgetsBinding.instance.addPostFrameCallback((_) => games.save(g));
+    }
     widget.link?.onMessage = null;
     widget.link?.close();
     analysis.shutdown();
@@ -311,6 +339,7 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
     game.make_move(m);
     analysis.update(sans);
     _end();
+    _save();
     _lastUci = uci;
   }
 
@@ -392,6 +421,8 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
   }
 
   void _restart({required bool swap}) {
+    _save();
+    gameId = SavedGame.newId();
     setState(() {
       game = ch.Chess();
       sans.clear();
@@ -544,6 +575,16 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
               },
             ),
           ),
+          if (sans.length >= 2 &&
+              (!_net || result != null || game.game_over)) ...[
+            const SizedBox(height: 12),
+            ChunkyButton(
+              primary: false,
+              icon: Icons.analytics_outlined,
+              label: 'Разбор партии',
+              onPressed: _review,
+            ),
+          ],
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
