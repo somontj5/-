@@ -393,7 +393,7 @@ mixin BoardTapper<T extends StatefulWidget> on State<T> {
       final parts = game.fen.split(' ');
       parts[1] = myColor == ch.Color.WHITE ? 'w' : 'b';
       parts[3] = '-';
-      final g = ch.Chess.fromFEN(parts.join(' '));
+      final g = ch.Chess.fromFEN(parts.join(' '), check_validity: false);
       return legalTargets(g, sq);
     } catch (_) {
       return {};

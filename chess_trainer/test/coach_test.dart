@@ -47,6 +47,7 @@ void main() {
     );
     expect(text, contains('exd4'));
     expect(text, contains('фигуру'));
+    expect(text, contains('белые теряют'));
     expect(text, contains('Bb5'));
   });
 
@@ -67,5 +68,20 @@ void main() {
     final pos = game('e4 e5');
     expect(purpose(pos, moveFromUci(pos, 'g1f3')!), contains('пешку'));
     expect(purpose(pos, moveFromUci(pos, 'b1c3')!), contains('коня'));
+  });
+
+  test('тихие ходы объясняются по делу', () {
+    ch.Chess at(String sans) => game(sans);
+    String why(ch.Chess g, String uci) => purpose(g, moveFromUci(g, uci)!);
+    expect(why(at('d4 d5 Nf3 Nf6 Bf4'), 'e7e6'), 'Открывает дорогу слону f8.');
+    expect(why(at('e4 e5 Bc4 Nc6 Qf3'), 'g8f6'), 'Развивает коня.');
+    expect(why(at('e4 e5 Nf3'), 'd7d6'), 'Защищает пешку на e5.');
+    expect(why(at('e4 e5 Nf3 Nc6 d4 exd4 c3 Nf6 e5'), 'f6d5'),
+        'Уводит коня из-под удара.');
+  });
+
+  test('при шахе угрозы всё равно видны', () {
+    final g = game('e4 d5 exd5 Qxd5 Nc3');
+    expect(purpose(g, moveFromUci(g, 'd5e6')!), contains('Даёт шах'));
   });
 }

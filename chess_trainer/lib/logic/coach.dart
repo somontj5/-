@@ -57,7 +57,8 @@ List<String> _threats(ch.Chess after, String from) {
   parts[3] = '-';
   final res = <String>[];
   try {
-    final g = ch.Chess.fromFEN(parts.join(' '));
+    // Без проверки: после шаха «чужой король под боем», это нормально.
+    final g = ch.Chess.fromFEN(parts.join(' '), check_validity: false);
     final me = g.get(from);
     if (me == null) return res;
     for (final m in g.generate_moves({'square': from})) {
@@ -76,6 +77,76 @@ List<String> _threats(ch.Chess after, String from) {
   return res;
 }
 
+/// Ходы стороны [white] в позиции [fen], как если бы сейчас была её очередь.
+ch.Chess _asSide(String fen, bool white) {
+  final parts = fen.split(' ');
+  parts[1] = white ? 'w' : 'b';
+  parts[3] = '-';
+  return ch.Chess.fromFEN(parts.join(' '), check_validity: false);
+}
+
+/// Бьёт ли сторона [white] клетку [sq], занятую фигурой другой стороны.
+int _attackers(String fen, String sq, bool white) =>
+    _asSide(fen, white).generate_moves().where((m) => m.toAlgebraic == sq).length;
+
+/// Сколько фигур стороны [white] защищает свою клетку [sq].
+int _defenders(String fen, String sq, bool white) {
+  final g = _asSide(fen, white);
+  // Подменяем защищаемую фигуру чужой пешкой и смотрим, кто может её взять.
+  g.remove(sq);
+  g.put(ch.Piece(ch.PieceType.PAWN, white ? ch.Color.BLACK : ch.Color.WHITE), sq);
+  return g.generate_moves().where((m) => m.toAlgebraic == sq).length;
+}
+
+/// Смысл тихого хода: уход из-под удара, защита, открытая дорога.
+String _quiet(ch.Chess pos, ch.Move move, String piece) {
+  final white = pos.turn == ch.Color.WHITE;
+  final from = move.fromAlgebraic, to = move.toAlgebraic;
+  final after = ch.Chess.fromFEN(pos.fen)..make_move(move);
+  final home = from.endsWith(white ? '1' : '8');
+
+  if (piece != 'p' &&
+      _attackers(pos.fen, from, !white) > 0 &&
+      _attackers(after.fen, to, !white) == 0) {
+    return 'уводит ${_acc[piece]} из-под удара';
+  }
+  // Защищает свою фигуру, которую бьют.
+  for (var f = 0; f < 8; f++) {
+    for (var r = 1; r <= 8; r++) {
+      final sq = '${'abcdefgh'[f]}$r';
+      if (sq == to || sq == from) continue;
+      final p = after.get(sq);
+      if (p == null || (p.color == ch.Color.WHITE) != white) continue;
+      if (p.type.name == 'k' || _attackers(after.fen, sq, !white) == 0) continue;
+      if (_defenders(after.fen, sq, white) > _defenders(pos.fen, sq, white)) {
+        return 'защищает ${_acc[p.type.name]} на $sq';
+      }
+    }
+  }
+  if ((piece == 'n' || piece == 'b') && home) return 'развивает ${_acc[piece]}';
+  if (piece == 'p') {
+    if (const ['d4', 'e4', 'd5', 'e5'].contains(to)) {
+      return 'занимает центр пешкой';
+    }
+    // Пешка освободила диагональ своему слону.
+    final was = _asSide(pos.fen, white).generate_moves();
+    final now = _asSide(after.fen, white).generate_moves();
+    for (final m in now) {
+      if (m.piece.name != 'b') continue;
+      final sq = m.fromAlgebraic;
+      if (!sq.endsWith(white ? '1' : '8')) continue;
+      int count(List<ch.Move> l) => l.where((x) => x.fromAlgebraic == sq).length;
+      if (count(now) > count(was)) return 'открывает дорогу слону $sq';
+    }
+    if (const ['c4', 'c5', 'f4', 'f5'].contains(to)) {
+      return 'бьёт по центру с фланга';
+    }
+    return 'продвигает пешку на $to';
+  }
+  if (piece == 'r' && home) return 'переводит ладью на линию ${to[0]}';
+  return 'переводит ${_acc[piece]} на $to';
+}
+
 /// Что даёт ход сам по себе: взятие, шах, развитие, угроза.
 String purpose(ch.Chess pos, ch.Move move) {
   final g = ch.Chess.fromFEN(pos.fen);
@@ -86,7 +157,7 @@ String purpose(ch.Chess pos, ch.Move move) {
   if (g.in_checkmate) return 'Мат.';
   final parts = <String>[];
   if (san.startsWith('O-O')) {
-    parts.add('рокировка: король уходит в безопасность, ладья вступает в игру');
+    parts.add('уводит короля в безопасность и вводит ладью в игру');
   } else if (taken != null) {
     parts.add('берёт ${_acc[taken]}');
   }
@@ -95,20 +166,7 @@ String purpose(ch.Chess pos, ch.Move move) {
   final to = move.toAlgebraic;
   final threats = _threats(g, to);
   if (threats.isNotEmpty) parts.add('нападает на ${threats.join(' и ')}');
-  if (parts.isEmpty) {
-    final home = move.fromAlgebraic.endsWith('1') || move.fromAlgebraic.endsWith('8');
-    if ((piece == 'n' || piece == 'b') && home) {
-      parts.add('развивает ${_acc[piece]}');
-    } else if (piece == 'p' && const ['d4', 'e4', 'd5', 'e5'].contains(to)) {
-      parts.add('занимает центр пешкой');
-    } else if (piece == 'p' && const ['c4', 'c5', 'f4', 'f5'].contains(to)) {
-      parts.add('бьёт по центру с фланга');
-    } else if (piece == 'r' && home) {
-      parts.add('переводит ладью на линию ${to[0]}');
-    } else {
-      parts.add('улучшает положение: ${_acc[piece]} на $to');
-    }
-  }
+  if (parts.isEmpty) parts.add(_quiet(pos, move, piece));
   final t = parts.join(', ');
   return '${t[0].toUpperCase()}${t.substring(1)}.';
 }
@@ -140,12 +198,15 @@ String explainMove({
   }
 
   final out = <String>[];
+  final opp = white ? 'чёрные' : 'белые';
+  final me = white ? 'белые' : 'чёрные';
+  final oppCap = white ? 'Чёрные' : 'Белые';
   final mb = mateIn(before.cp), ma = mateIn(after.cp);
   if (ma != null && ma > 0) {
     final line = after.lines.isEmpty ? '' : after.lines.first.pv;
     final f = ch.Chess.fromFEN(pos.fen)..make_move(move);
     final sans = playPv(f.fen, line, !white, plies: 1).sans;
-    out.add('Теперь соперник ставит мат в $ma'
+    out.add('Теперь $opp ставят мат в $ma'
         '${sans.isEmpty ? '' : ', начиная с ${sans.first}'}.');
   } else {
     if (mb != null && mb > 0 && best != null) {
@@ -157,7 +218,8 @@ String explainMove({
       final r = playPv(f.fen, after.lines.first.pv, white);
       final lost = now - r.material;
       if (lost >= 1 && r.sans.isNotEmpty) {
-        out.add('Соперник отвечает ${r.sans.first} и выигрывает ${_gainWord(lost)}'
+        out.add('$oppCap отвечают ${r.sans.first}, и $me теряют в материале '
+            '${lost > 1 ? 'примерно ' : ''}${_gainWord(lost)}'
             '${r.sans.length > 1 ? ' (${r.sans.join(' ')})' : ''}.');
       }
     }
@@ -172,7 +234,8 @@ String explainMove({
   if (best != null && best != played) {
     final piece = pos.get(bm!.fromAlgebraic)!.type.name;
     final why = purpose(pos, bm);
-    out.add('Лучше $best (${_ins[piece]}): ${why[0].toLowerCase()}${why.substring(1)}');
+    final how = best.startsWith('O-O') ? '' : ' (${_ins[piece]})';
+    out.add('Лучше $best$how: ${why[0].toLowerCase()}${why.substring(1)}');
   }
   if (out.isEmpty) out.add('Ход заметно ухудшает позицию.');
   return out.join(' ');
