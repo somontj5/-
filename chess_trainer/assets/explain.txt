@@ -759,3 +759,146 @@ d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d6 Nc3 Qe8 Re1	Ладья поддерж�
 d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d6 Nc3 Qe8 Re1 Qh5	Ферзь уже у белого короля.
 d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d6 Nc3 Qe8 Re1 Qh5 e4	Белые проводят прорыв в центре.
 d4 f5 c4 Nf6 g3 e6 Bg2 Be7 Nf3 O-O O-O d6 Nc3 Qe8 Re1 Qh5 e4 fxe4	Чёрные берут и открывают линию f для ладьи.
+d4 d5 c4 e5 dxe5 d4 e3	Естественный, но ошибочный ход: он даёт чёрной пешке d4 повод для комбинации. Нужно 4.Nf3.
+d4 d5 c4 e5 dxe5 d4 e3 Bb4	Шах: слон вступает в игру с темпом.
+d4 d5 c4 e5 dxe5 d4 e3 Bb4 Bd2	Белые закрываются слоном.
+d4 d5 c4 e5 dxe5 d4 e3 Bb4 Bd2 dxe3	Ключевой ход: чёрные не отходят слоном, а берут на e3.
+d4 d5 c4 e5 dxe5 d4 e3 Bb4 Bd2 dxe3 Bxb4	Жадность. Правильно было 6.fxe3 с примерно равной игрой.
+d4 d5 c4 e5 dxe5 d4 e3 Bb4 Bd2 dxe3 Bxb4 exf2	Пешка врывается на f2 с шахом.
+d4 d5 c4 e5 dxe5 d4 e3 Bb4 Bd2 dxe3 Bxb4 exf2 Ke2	Брать на f2 нельзя: 7.Kxf2 Qxd1.
+d4 d5 c4 e5 dxe5 d4 e3 Bb4 Bd2 dxe3 Bxb4 exf2 Ke2 fxg1=N	Превращение в коня, а не в ферзя: конь даёт шах и не теряет темп.
+d4 d5 c4 e5 dxe5 d4 e3 Bb4 Bd2 dxe3 Bxb4 exf2 Ke2 fxg1=N Rxg1	Решающая ошибка: следует вилка. Чуть упорнее 8.Ke1.
+d4 d5 c4 e5 dxe5 d4 e3 Bb4 Bd2 dxe3 Bxb4 exf2 Ke2 fxg1=N Rxg1 Bg4	Слон даёт шах королю, а за королём стоит ферзь d1. Белые теряют ферзя.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6	Чёрные открывают слона и контролируют d5.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4	Слон целится в f7.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7	Ферзь встаёт на диагональ к h2. Сам по себе ход не лучший, но готовит ловушку.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O	Белые прячут короля.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6	Конь развивается.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6 Qe2	Ферзь освобождает d1.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6 Qe2 Ng4	Конь и ферзь нацелены на h2.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6 Qe2 Ng4 h3	Естественный, но проигрывающий ход: он отвлекает внимание от коня f3. Нужно 9.Nb5 или 9.Rd1.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6 Qe2 Ng4 h3 Nd4	Конь нападает на защитника h2 — коня f3 — и на ферзя.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6 Qe2 Ng4 h3 Nd4 Nxd4	Белые берут коня и пропускают мат. Упорнее было 10.hxg4, отдавая ферзя.
+e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 e6 Bc4 Qc7 O-O Nf6 Qe2 Ng4 h3 Nd4 Nxd4 Qh2	Мат: защитник h2 ушёл, а ферзя прикрывает конь g4.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bc4	Атака Созина: слон давит на f7.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bc4 g6	Неосторожно: чёрные готовят фианкетто, не учтя удар в центре.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bc4 g6 Nxc6	Белые сначала меняют коня, чтобы провести e5.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bc4 g6 Nxc6 bxc6	Чёрные берут пешкой.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bc4 g6 Nxc6 bxc6 e5	Пешка бьёт по коню f6.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bc4 g6 Nxc6 bxc6 e5 dxe5	Роковое взятие: оно открывает линию d. Нужно было 8...Ng4.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bc4 g6 Nxc6 bxc6 e5 dxe5 Bxf7	Жертва слона отвлекает короля от защиты ферзя.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bc4 g6 Nxc6 bxc6 e5 dxe5 Bxf7 Kxf7	Король берёт: отступление всё равно теряет материал.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 Nc6 Bc4 g6 Nxc6 bxc6 e5 dxe5 Bxf7 Kxf7 Qxd8	Белые забирают ферзя.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4	Слон связывает коня f3.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5	Белые берут пешку.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5	Чёрные поддерживают коня e4.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5 Re1	Ошибка: ладья уходит с f1 и оставляет f2 слабой. Нужно было 10.h3 или 10.Nc3.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5 Re1 Bxh2	Жертва слона выманивает короля.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5 Re1 Bxh2 Kxh2	Король берёт.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5 Re1 Bxh2 Kxh2 Nxf2	Вилка: конь нападает на ферзя d1 и слона d3.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5 Re1 Bxh2 Kxh2 Nxf2 Qe2	Ферзь уходит и нападает на коня.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5 Re1 Bxh2 Kxh2 Nxf2 Qe2 Nxd3	Конь забирает слона.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5 Re1 Bxh2 Kxh2 Nxf2 Qe2 Nxd3 Qxd3	Белые берут коня. Сильнее было 13.Qe6+.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5 Re1 Bxh2 Kxh2 Nxf2 Qe2 Nxd3 Qxd3 Bxf3	Слон берёт коня.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5 Re1 Bxh2 Kxh2 Nxf2 Qe2 Nxd3 Qxd3 Bxf3 Qxf3	Это проигрывает ладью. Упорнее 14.Kg1.
+e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Bd6 O-O O-O c4 Bg4 cxd5 f5 Re1 Bxh2 Kxh2 Nxf2 Qe2 Nxd3 Qxd3 Bxf3 Qxf3 Qh4	Шах с двойным ударом: следующим ходом падает ладья e1.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O	Белые уводят короля.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4	Слон связывает коня — это «удочка».
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3	Белые спрашивают слона.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5	Наживка: чёрные не уходят слоном, а предлагают его взять.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 hxg4	Белые клюют. Спокойное 7.d3 было лучше.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 hxg4 hxg4	Линия h открыта — это крючок для мата.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 hxg4 hxg4 Nxe5	Проигрывающий ход: конь бросает защиту h2. Нужно было 8.d3.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 hxg4 hxg4 Nxe5 Qh4	Ферзь грозит матом на h2 и h1.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 hxg4 hxg4 Nxe5 Qh4 f4	Белые освобождают королю поле f2.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 hxg4 hxg4 Nxe5 Qh4 f4 g3	Пешка закрывает королю выход.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 hxg4 hxg4 Nxe5 Qh4 f4 g3 Qh5	Белые пытаются разменять или отвлечь ферзя.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 hxg4 hxg4 Nxe5 Qh4 f4 g3 Qh5 Rxh5	Ладья забирает ферзя и остаётся на линии h.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 hxg4 hxg4 Nxe5 Qh4 f4 g3 Qh5 Rxh5 Rf3	Белые освобождают поле f1, но это не помогает.
+e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O Bg4 h3 h5 hxg4 hxg4 Nxe5 Qh4 f4 g3 Qh5 Rxh5 Rf3 Qh1	Мат на первой горизонтали.
+d4 Nf6 c4 e6 Nf3	Белые развивают коня вместо 3.Nc3.
+d4 Nf6 c4 e6 Nf3 Bb4	Бого-индийская защита: чёрные дают шах слоном.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2	Белые предлагают размен.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2	Чёрные меняются.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2	Ферзь берёт и выходит в игру.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6	Чёрные готовят слона на b7.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3	Белые ставят своего слона на g2.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7	Слон занимает большую диагональ.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2	Слон берёт под контроль e4 и d5.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O	Чёрные рокируют.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3	Конь борется за поле e4.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3 Ne4	Конь занимает центр.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3 Ne4 Qc2	Ферзь нападает на коня и заодно смотрит на h7.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3 Ne4 Qc2 Nxc3	Кажется, что чёрные просто меняются.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3 Ne4 Qc2 Nxc3 Ng5	Промежуточный ход с двумя угрозами: мат на h7 и взятие на b7.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3 Ne4 Qc2 Nxc3 Ng5 Ne4	Единственный способ закрыть обе угрозы.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3 Ne4 Qc2 Nxc3 Ng5 Ne4 Bxe4	Белые берут коня.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3 Ne4 Qc2 Nxc3 Ng5 Ne4 Bxe4 Bxe4	Чёрные берут слоном.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3 Ne4 Qc2 Nxc3 Ng5 Ne4 Bxe4 Bxe4 Qxe4	Ферзь забирает слона и грозит матом и ладьёй a8.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3 Ne4 Qc2 Nxc3 Ng5 Ne4 Bxe4 Bxe4 Qxe4 Qxg5	Чёрные берут коня, но ладью уже не спасти.
+d4 Nf6 c4 e6 Nf3 Bb4 Bd2 Bxd2 Qxd2 b6 g3 Bb7 Bg2 O-O Nc3 Ne4 Qc2 Nxc3 Ng5 Ne4 Bxe4 Bxe4 Qxe4 Qxg5 Qxa8	Белые берут ладью. Ферзю ещё надо выбраться из угла, но это ему удаётся.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3	Спокойный ход, который приглашает ферзя на h4.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4	Чёрные принимают приглашение.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3	Белые закрываются пешкой.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3	Конь бьёт пешку: казалось бы, белые теряют ладью h1.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3	Ключевой ответ: конь нападает на ферзя, и чёрным не до ладьи.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5	Ферзь отступает, оставаясь в связке с конём g3.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5	Конь берёт пешку и грозит на c7.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5 Bg4	Слон связывает коня f3.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5 Bg4 Nf4	Белые нападают на ферзя.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5 Bg4 Nf4 Bxf3	Чёрные меняют защитника.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5 Bg4 Nf4 Bxf3 Nxh5	Конь берёт ферзя.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5 Bg4 Nf4 Bxf3 Nxh5 Bxd1	Слон берёт ферзя в ответ.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5 Bg4 Nf4 Bxf3 Nxh5 Bxd1 hxg3	Пешка забирает коня.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5 Bg4 Nf4 Bxf3 Nxh5 Bxd1 hxg3 Bxc2	Чёрные берут пешку, но слон заходит слишком далеко. Упорнее 11...Bf3.
+e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 d3 Qh4 g3 Nxg3 Nf3 Qh5 Nxd5 Bg4 Nf4 Bxf3 Nxh5 Bxd1 hxg3 Bxc2 b3	Пешка отрезает слону дорогу назад: теперь он под угрозой поимки.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4	Открытый вариант испанской: чёрные берут пешку.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4	Белые вскрывают центр.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5	Чёрные прогоняют слона.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3	Слон отступает и смотрит на d5.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5	Пешка поддерживает коня e4.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5	Белые отыгрывают пешку.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6	Слон защищает d5.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3	Белые дают слону поле c2.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Be7	Чёрные готовят рокировку.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Be7 Re1	Ладья давит на коня e4.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Be7 Re1 O-O	Чёрные рокируют.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Be7 Re1 O-O Nd4	Конь ставит ловушку: он предлагает чёрным выбор на e6 и d4.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Be7 Re1 O-O Nd4 Qd7	Ошибка. Нужно было 11...Nxe5.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Be7 Re1 O-O Nd4 Qd7 Nxe6	Белые меняют защитника пешки d5.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Be7 Re1 O-O Nd4 Qd7 Nxe6 fxe6	Чёрные берут пешкой f: берущий ферзь оставил бы коня без защиты.
+e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Nxe4 d4 b5 Bb3 d5 dxe5 Be6 c3 Be7 Re1 O-O Nd4 Qd7 Nxe6 fxe6 Rxe4	Ладья берёт коня. Пешка d5 связана по линии d: после ...dxe4 белый ферзь d1 берёт ферзя d7.
+e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Ne7	Нарочно скромный ход: конь будто бы бросает пешку e5.
+e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Ne7 Nxe5	Белые берут приманку. Нужно было 5.d4 или 5.Bc4.
+e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Ne7 Nxe5 c6	Пешка нападает на слона и открывает ферзю дорогу на a5.
+e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Ne7 Nxe5 c6 Bc4	Слон отступает. Меньшим злом было 6.Nxf7.
+e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Ne7 Nxe5 c6 Bc4 Qa5	Шах с двойным ударом: по королю и коню e5.
+e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Ne7 Nxe5 c6 Bc4 Qa5 c3	Белые закрываются, но конь остаётся без защиты.
+e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Ne7 Nxe5 c6 Bc4 Qa5 c3 Qxe5	Ферзь забирает коня.
+d4 d5 Nf3	Белые развиваются и контролируют e5.
+d4 d5 Nf3 Nf6	Конь отвечает тем же.
+d4 d5 Nf3 Nf6 c4	Ферзевый гамбит.
+d4 d5 Nf3 Nf6 c4 e6	Чёрные укрепляют d5.
+d4 d5 Nf3 Nf6 c4 e6 Bg5	Слон связывает коня f6.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7	Конь поддерживает коня f6.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3	Белые открывают слона.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7	Чёрные снимают связку.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3	Конь давит на d5.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O	Король в безопасности.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1	Ладья заранее встаёт на линию c.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8	Чёрные готовят ...Nf8.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2	Ферзь усиливает линию c.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6	Чёрные готовят ...b5 или ...c6.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5	Белые определяют структуру.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5	Чёрные берут пешкой.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3	Слон смотрит на h7.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3 c6	Пешка укрепляет d5.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3 c6 O-O	Белые прячут короля.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3 c6 O-O Ne4	Неточность: конь идёт вперёд без подготовки.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3 c6 O-O Ne4 Bf4	Белые уходят слоном и готовят Bc7. Движок предлагает и просто 12.Bxe4.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3 c6 O-O Ne4 Bf4 f5	Ошибка: конь поддержан, но пешка d5 остаётся без надёжной защиты. Нужно 12...Ndf6.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3 c6 O-O Ne4 Bf4 f5 Nxd5	Конь берёт пешку: взять его нельзя безнаказанно.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3 c6 O-O Ne4 Bf4 f5 Nxd5 cxd5	Грубая ошибка: ферзь попадает в ловушку. Упорнее 13...Bd6.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3 c6 O-O Ne4 Bf4 f5 Nxd5 cxd5 Bc7	Слон нападает на ферзя, которому некуда отступить.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3 c6 O-O Ne4 Bf4 f5 Nxd5 cxd5 Bc7 Qxc7	Чёрные вынуждены отдать ферзя за слона.
+d4 d5 Nf3 Nf6 c4 e6 Bg5 Nbd7 e3 Be7 Nc3 O-O Rc1 Re8 Qc2 a6 cxd5 exd5 Bd3 c6 O-O Ne4 Bf4 f5 Nxd5 cxd5 Bc7 Qxc7 Qxc7	Итог: белые отдали коня и слона, а получили ферзя и пешку. Перевес решающий.

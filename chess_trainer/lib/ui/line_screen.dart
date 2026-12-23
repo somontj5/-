@@ -10,6 +10,7 @@ import '../main.dart' show progress;
 import '../logic/progress.dart';
 import '../logic/puzzles.dart';
 import 'board.dart';
+import 'explain_card.dart';
 import 'puzzle_screen.dart';
 import 'theme.dart';
 
@@ -81,9 +82,7 @@ class _LineScreenState extends State<LineScreen> {
           ..add(m.toAlgebraic);
       }
     }
-    final note = _step > 0 && _path == 0 ? l.noteAt(_step - 1) : null;
     final z = _step > 0 ? cur.zone(_step - 1) : 0;
-    final why = l.why;
     final all = infos;
     return Scaffold(
       appBar: AppBar(title: Text(l.title)),
@@ -153,10 +152,13 @@ class _LineScreenState extends State<LineScreen> {
                   icon: const Icon(Icons.last_page)),
             ],
           ),
-          if (note != null) ...[
-            const SizedBox(height: 4),
-            MessagePanel(text: note, color: C.blue),
-          ],
+          const SizedBox(height: 6),
+          if (_step > 0)
+            ExplainCard(
+                moves: mv, ply: _step - 1, mine: l.isUserPly(_step - 1))
+          else
+            const MessagePanel(
+                text: 'Листайте ходы стрелками: у каждого есть объяснение.'),
           const SizedBox(height: 12),
           Text(l.summary,
               style: const TextStyle(fontSize: 15, height: 1.35, color: C.text)),
@@ -164,10 +166,6 @@ class _LineScreenState extends State<LineScreen> {
             const SizedBox(height: 8),
             Text('Итог: ${l.outcome}',
                 style: const TextStyle(fontWeight: FontWeight.w800, color: C.green)),
-          ],
-          if (why != null) ...[
-            const SizedBox(height: 12),
-            FadeIn(child: WhyCard(idea: why.$1, plan: why.$2, mistake: why.$3)),
           ],
           if (kTrapMeta[l.id] != null) ...[
             const SizedBox(height: 10),
@@ -294,48 +292,6 @@ class PathBanner extends StatelessWidget {
                 style: const TextStyle(fontSize: 13, height: 1.3, color: C.text)),
           ]),
         ),
-      ]),
-    );
-  }
-}
-
-/// «Зачем»: идея, план, типичная ошибка соперника.
-class WhyCard extends StatelessWidget {
-  final String idea, plan, mistake;
-  const WhyCard(
-      {super.key, required this.idea, required this.plan, required this.mistake});
-
-  Widget _row(IconData i, Color c, String h, String t) => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(i, size: 20, color: c),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(
-                      text: '$h: ',
-                      style: TextStyle(fontWeight: FontWeight.w900, color: c)),
-                  TextSpan(text: t),
-                ]),
-                style: const TextStyle(fontSize: 14, height: 1.3, color: C.text)),
-          ),
-        ]),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      decoration:
-          BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(12)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Зачем это учить',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-        _row(Icons.lightbulb, C.gold, 'Идея', idea),
-        _row(Icons.flag, C.green, 'План', plan),
-        _row(Icons.warning_amber_rounded, C.red, 'Ошибка соперника', mistake),
       ]),
     );
   }
@@ -546,7 +502,6 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
 
   @override
   Widget build(BuildContext context) {
-    final note = ply > 0 && finished ? line.noteAt(ply - 1) : null;
     return Scaffold(
       appBar: AppBar(title: Text(line.title)),
       body: ListView(
@@ -577,9 +532,10 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
           MessagePanel(
               text: message,
               color: messageColor == Colors.black87 ? C.sub : _tone(messageColor)),
-          if (note != null) ...[
+          // Объяснения двух последних ходов: соперника и вашего.
+          for (var i = ply - 1; i >= 0 && i >= ply - 2; i--) ...[
             const SizedBox(height: 8),
-            MessagePanel(text: note, color: C.blue),
+            ExplainCard(moves: path, ply: i, mine: line.isUserPly(i)),
           ],
           ListenableBuilder(
             listenable: progress,

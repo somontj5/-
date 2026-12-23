@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:chess/chess.dart' as ch;
+import 'package:chess_trainer/data/explain.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chess_trainer/data/archive.dart';
 import 'package:chess_trainer/data/lines.dart';
@@ -36,6 +39,19 @@ void main() {
         check(l, l.paths[i], i == 0 ? 'главный' : 'вариант $i', bad);
       }
       walk(l, l.tree, 0, bad);
+    }
+    expect(bad, isEmpty);
+  });
+
+  test('к каждому ходу каждой линии есть объяснение', () {
+    Explain.parse(File('assets/explain.txt').readAsStringSync());
+    final bad = <String>[];
+    for (final l in allLines) {
+      for (final p in l.paths) {
+        for (var i = 0; i < p.length; i++) {
+          if (Explain.of(p, i) == null) bad.add('${l.id}: ${plyLabel(i, p[i])}');
+        }
+      }
     }
     expect(bad, isEmpty);
   });
