@@ -405,3 +405,209 @@ d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bg4 h3 Bxf3 Qxf3 e6 Bd3	Белые предп
 d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bg4 h3 Bxf3 Qxf3 e6 Bd3 Nc6	Конь развивается и давит на d4.
 d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bg4 h3 Bxf3 Qxf3 e6 Bd3 Nc6 Be3	Защита d4 и подготовка длинной рокировки.
 d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 Bg4 h3 Bxf3 Qxf3 e6 Bd3 Nc6 Be3 Bd6	Чёрные развивают слона. У белых пара слонов и открытая линия f — это компенсация за пешку.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7	Конь развивается, поддерживает e5 и может пойти на b6 или c5.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5	Самый острый ответ: слон связывает коня f6 — защитника d5.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6	Чёрные укрепляют коня и открывают слона f8.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4	Белые готовят удар e5.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Be7	Слон снимает связку с коня f6.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Be7 Qf3	Ферзь готовит длинную рокировку.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Be7 Qf3 Qc7	Ферзь уходит из связки и контролирует e5.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Bg5 e6 f4 Be7 Qf3 Qc7 O-O-O	Белый король уходит влево, начинается гонка атак.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2	Спокойный классический ход без ранней атаки.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2 e5	Чёрные получают пространство и гонят коня.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2 e5 Nb3	Конь отступает.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2 e5 Nb3 Be7	Развитие перед рокировкой.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2 e5 Nb3 Be7 O-O	Белый король в безопасности.
+e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be2 e5 Nb3 Be7 O-O O-O	Чёрные заканчивают развитие; впереди борьба за поле d5.
+e4 e6	Французская защита: чёрные готовят d5 с поддержкой.
+e4 e6 d4	Белые занимают центр.
+e4 e6 d4 d5	Удар по e4.
+e4 e6 d4 d5 Nc3	Конь защищает e4.
+e4 e6 d4 d5 Nc3 Nf6	Второе нападение на e4.
+e4 e6 d4 d5 Nc3 Nf6 Bg5	Слон связывает коня и так защищает пешку.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7	Чёрные снимают связку.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5	Пешка гонит коня и захватывает пространство.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7	Конь отходит, чтобы потом ударить ходом ...c5.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7	Белые меняют чернопольных слонов.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7	Ферзь берёт и выходит в игру. Размен чёрным выгоден: у них меньше места.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4	Белые укрепляют пешку e5.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O	Король чёрных в безопасности.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3	Конь поддерживает центр.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3 c5	Главный контрудар: бить в основание пешечной цепи — по d4.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3 c5 Qd2	Белые поддерживают d4 и готовят длинную рокировку.
+e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3 c5 Qd2 Nc6	Конь добавляет давление на d4. Дальше — ...f6 и игра по линии c.
+e4 e6 d4 d5 Nd2	Вариант Тарраша: конь не даёт слону b4 связать себя.
+e4 e6 d4 d5 Nd2 Nf6	Чёрные нападают на e4.
+e4 e6 d4 d5 Nd2 Nf6 e5	Белые продвигаются.
+e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7	Конь отходит и будет поддерживать ...c5.
+e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3	Слон занимает активную диагональ.
+e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5	Удар по центру.
+e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3	Белые укрепляют d4.
+e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6	Давление на d4 растёт.
+e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2	Ещё один защитник d4.
+e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4	Чёрные разменивают, открывая линию c.
+e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4	Белые берут пешкой, сохраняя цепь. Чёрные дальше подрывают e5 ходом ...f6.
+e4 e6 d4 d5 Nc3 Nf6 e5	Вместо 4.Bg5 белые сразу продвигают пешку и гонят коня f6.
+e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7	Конь отступает и готовит ...c5.
+e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4	Белые укрепляют e5.
+e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5	Удар по d4.
+e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5 Nf3	Конь защищает d4.
+e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7 f4 c5 Nf3 Nc6	Чёрные усиливают давление.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5	Главная идея Каро-Канн: слон выходит до пешки e6 и не остаётся взаперти.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3	Конь нападает на слона.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6	Слон отступает, сохраняя диагональ.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4	Белые грозят h5 и хотят поймать слона.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6	Чёрные освобождают слону поле h7.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3	Развитие с контролем e5.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7	Конь не пускает Ne5.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5	Белые забирают пространство и гонят слона.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7	Слон уходит в заготовленное укрытие.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3	Белые предлагают разменять сильного слона.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3	Размен облегчает игру чёрным.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3	Ферзь берёт и готовит рокировку.
+e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6	Теперь пешка e6 уже не мешает слону: его нет на доске. Структура чёрных очень прочна.
+e4 c6 d4 d5 e5	Вариант продвижения: белые захватывают пространство.
+e4 c6 d4 d5 e5 Bf5	Слон спокойно выходит до ...e6 — преимущество над французской защитой.
+e4 c6 d4 d5 e5 Bf5 Nf3	Белые развиваются и поддерживают центр.
+d4 Nf6 c4 g6	Чёрные готовят слона на g7.
+d4 Nf6 c4 g6 Nc3	Конь готовит e4.
+d4 Nf6 c4 g6 Nc3 d5	Защита Грюнфельда: чёрные бьют по центру сразу.
+d4 Nf6 c4 g6 Nc3 d5 cxd5	Белые меняются.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5	Конь берёт.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4	Белые строят большой центр с темпом.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3	Чёрные разменивают коня.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3	Центр белых стал ещё мощнее — он и будет мишенью.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7	Слон давит по диагонали на d4.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3	Конь защищает d4.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5	Главный удар по центру.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Be3	Белые укрепляют d4.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Be3 Qa5	Ферзь связывает пешку c3.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Be3 Qa5 Qd2	Белые поддерживают c3.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Be3 Qa5 Qd2 O-O	Чёрные заканчивают развитие; дальше ...Nc6 и ...Rd8 с давлением на d4.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Bc4	Классическая расстановка: слон на c4, конь на e2.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Bc4 O-O	Король в безопасности.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Bc4 O-O Ne2	Конь идёт на e2, чтобы Bg4 его не связал.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Bc4 O-O Ne2 Nc6	Конь давит на d4.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Rb1	Ладья уходит с диагонали и давит на b7.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Rb1 O-O	Чёрные спокойно рокируют.
+d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Rb1 O-O Be2	Белые заканчивают развитие.
+d4 Nf6 c4 g6 Nc3 Bg7	Староиндийская защита: слон на большой диагонали.
+d4 Nf6 c4 g6 Nc3 Bg7 e4	Белые занимают весь центр.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6	Чёрные не дают e5 и готовят собственный удар.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3	Конь поддерживает центр.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O	Сначала безопасность короля.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2	Скромное, но надёжное развитие.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5	Долгожданный удар по d4.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O	Белые рокируют: взятие на e5 ничего им не даёт.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6	Конь нападает на d4.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5	Белые закрывают центр. Теперь игра пойдёт на флангах.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7	Конь уходит и готовит ...f5.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1	Конь идёт на d3 и освобождает пешку f.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1 Nd7	Конь освобождает дорогу ...f5 — главному плану чёрных.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3	Система Земиша: пешка прочно держит e4.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O	Чёрные прячут короля.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O Be3	Белые готовят Qd2 и длинную рокировку.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O Be3 e5	Удар по центру.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O Be3 e5 d5	Белые закрывают позицию.
+d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O Be3 e5 d5 Nh5	Конь идёт на край, чтобы поддержать ...f5.
+d4 d5 c4 c6	Славянская защита: d5 укреплена, а слон c8 не заперт.
+d4 d5 c4 c6 Nf3	Конь развивается.
+d4 d5 c4 c6 Nf3 Nf6	Конь защищает d5.
+d4 d5 c4 c6 Nf3 Nf6 Nc3	Давление на d5.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4	Чёрные берут пешку и освобождают поле для слона.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4	Белые не дают удержать пешку ходом ...b5.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5	Слон выходит за пешечную цепь — в этом смысл защиты.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3	Белые готовятся отыграть c4.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6	Прочная структура.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4	Пешка отыграна.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4	Слон связывает коня c3 и мешает e4.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O	Белые прячут короля.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O Nbd7	Конь поддерживает ...c5 и ...e5.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 Ne5	Конь идёт отыгрывать c4.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 Ne5 Nbd7	Чёрные предлагают разменять сильного коня.
+d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 Ne5 Nbd7 Nxc4	Белые возвращают пешку.
+d4 Nf6 c4 e6 Nc3	Конь готовит e4.
+d4 Nf6 c4 e6 Nc3 Bb4	Защита Нимцовича: слон связывает коня и не даёт провести e4.
+d4 Nf6 c4 e6 Nc3 Bb4 e3	Белые спокойно открывают слона f1.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O	Король в безопасности.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3	Слон берёт под контроль e4.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5	Чёрные закрепляются в центре.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3	Развитие.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5	Удар по d4.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O	Белые прячут короля.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6	Давление на d4.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3	Белые спрашивают слона.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3	Чёрные отдают слона, чтобы испортить пешки.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3	У белых сдвоенные пешки c и пара слонов.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 dxc4	Чёрные снимают напряжение.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 dxc4 Bxc4	Слон берёт.
+d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 dxc4 Bxc4 Qc7	Ферзь готовит ...e5 — прорыв против слонов.
+d4 Nf6 c4 e6 Nc3 Bb4 Qc2	Белые не хотят сдваивать пешки и берут c3 под защиту ферзя.
+d4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O	Чёрные развиваются.
+d4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O a3	Вопрос слону.
+d4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O a3 Bxc3	Размен с шахом.
+d4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O a3 Bxc3 Qxc3	Ферзь берёт: пешки целы, но темпы потрачены.
+d4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O a3 Bxc3 Qxc3 b6	Слон пойдёт на b7 или a6.
+d4 Nf6 c4 e6 Nc3 Bb4 f3	Белые сразу готовят e4.
+d4 Nf6 c4 e6 Nc3 Bb4 f3 d5	Чёрные не дают.
+d4 Nf6 c4 e6 Nc3 Bb4 f3 d5 a3	Вопрос слону.
+d4 Nf6 c4 e6 Nc3 Bb4 f3 d5 a3 Bxc3	Размен с порчей пешек.
+d4 Nf6 c4 e6 Nc3 Bb4 f3 d5 a3 Bxc3 bxc3	У белых сдвоенные пешки.
+d4 Nf6 c4 e6 Nc3 Bb4 f3 d5 a3 Bxc3 bxc3 c5	Удар по слабому центру.
+d4 Nf6 c4 e6 Nc3 Bb4 f3 d5 a3 Bxc3 bxc3 c5 e3	Белые укрепляют d4.
+d4 Nf6 c4 e6 Nc3 Bb4 f3 d5 a3 Bxc3 bxc3 c5 e3 O-O	Чёрные развиваются; цель — пешка c4.
+e4 e5 Nf3 Nc6 Bb5 Nf6 d3	Белые не идут в эндшпиль и защищают e4.
+e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Bc5	Слон выходит активно, игра спокойная.
+e4 e5 Nf3 d6 d4 Nf6	Конь нападает на e4 и держит напряжение в центре.
+e4 e5 Nf3 d6 d4 Nf6 Nc3	Защита e4.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7	Второй конь поддерживает e5.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4	Слон целится в f7.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7	Чёрные закрывают короля и готовят рокировку.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O	Белые рокируют.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O	Чёрные тоже.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O Qe2	Ферзь освобождает d1 для ладьи.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O Qe2 c6	Пешка отнимает у белых фигур поля b5 и d5.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O Qe2 c6 a4	Белые не дают ...b5.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O Qe2 c6 a4 exd4	Чёрные меняются, открывая линию e.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O Qe2 c6 a4 exd4 Nxd4	Конь берёт.
+e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O Qe2 c6 a4 exd4 Nxd4 Re8	Ладья давит на e4.
+e4 e5 Nf3 d6 d4 Nf6 dxe5	Белые пробуют сразу взять.
+e4 e5 Nf3 d6 d4 Nf6 dxe5 Nxe4	Конь берёт центральную пешку: взять на e5 пешкой d здесь хуже.
+e4 e5 Nf3 d6 d4 Nf6 dxe5 Nxe4 Qd5	Ферзь нападает на коня и пешку f7. Чёрным нужно отступить конём на c5.
+e4 Nf6	Защита Алёхина: конь вызывает пешку e4 на себя.
+e4 Nf6 e5	Белые гонят коня.
+e4 Nf6 e5 Nd5	Конь встаёт в центр.
+e4 Nf6 e5 Nd5 d4	Белые расширяют центр.
+e4 Nf6 e5 Nd5 d4 d6	Чёрные начинают подрывать пешку e5.
+e4 Nf6 e5 Nd5 d4 d6 Nf3	Конь поддерживает e5.
+e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4	Слон связывает защитника e5.
+e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2	Белые снимают связку.
+e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6	Чёрные открывают слона f8.
+e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O	Король в безопасности.
+e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7	Развитие перед рокировкой.
+e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7 c4	Конь снова должен уйти.
+e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7 c4 Nb6	Отсюда конь давит на c4.
+e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7 c4 Nb6 Nc3	Белые заканчивают развитие коней.
+e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7 c4 Nb6 Nc3 O-O	Чёрные спокойно рокируют; дальше бьют по центру ...Nc6 и ...dxe5.
+e4 Nf6 e5 Nd5 d4 d6 c4	Атака четырёх пешек начинается: конь должен отступить.
+e4 Nf6 e5 Nd5 d4 d6 c4 Nb6	Конь давит на c4.
+e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4	Белые строят огромный центр.
+e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4 dxe5	Чёрные начинают его разбивать.
+e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4 dxe5 fxe5	Белые берут пешкой f.
+e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4 dxe5 fxe5 Nc6	Давление на центр.
+e4 Nf6 e5 Nd5 d4 d6 c4 Nb6 f4 dxe5 fxe5 Nc6 Be3	Белые защищают d4.
+e4 d5	Скандинавская защита: чёрные бьют по e4 первым же ходом.
+e4 d5 exd5	Белые берут.
+e4 d5 exd5 Qxd5	Ферзь отыгрывает пешку.
+e4 d5 exd5 Qxd5 Nc3	Конь развивается с темпом на ферзя.
+e4 d5 exd5 Qxd5 Nc3 Qa5	Лучшее отступление: ферзь в безопасности и смотрит на коня c3.
+e4 d5 exd5 Qxd5 Nc3 Qa5 d4	Белые берут центр.
+e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6	Развитие.
+e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3	Белые тоже развиваются.
+e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6	Пешка даёт ферзю путь назад и отнимает поле d5.
+e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4	Слон целится в f7.
+e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5	Слон выходит до ...e6.
+e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5 Bd2	Слон грозит вскрытым нападением на ферзя после хода конём.
+e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5 Bd2 e6	Прочная структура.
+e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5 Bd2 e6 Qe2	Белые готовят длинную рокировку и d5.
+e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5 Bd2 e6 Qe2 Bb4	Слон связывает коня c3 и защищает ферзя.
