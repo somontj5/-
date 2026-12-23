@@ -172,6 +172,9 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
   List<String>? arrow;
   String? errorSq;
   int _gen = 0;
+  int hintLevel = 0; // 1 — подсвечена фигура, 2 — показана стрелка
+  Set<String> hint = {};
+  int shakes = 0;
 
   @override
   bool get canMove => !busy && !done && p != null;
@@ -194,6 +197,8 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
     arrow = null;
     errorSq = null;
     last = {};
+    hintLevel = 0;
+    hint = {};
     if (pz == null) {
       game = ch.Chess();
       busy = true;
@@ -238,19 +243,25 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
             move.promotion == want.promotion ||
         _isMate(move);
     if (!ok) {
+      // Ошибка не заканчивает задачу: позиция остаётся, можно искать дальше.
       HapticFeedback.heavyImpact();
-      failedNow = true;
-      done = true;
-      arrow = want == null ? null : [want.fromAlgebraic, want.toAlgebraic];
-      errorSq = move.toAlgebraic;
-      message =
-          'Неверно. Правильный ход показан стрелкой. Эта задача вернётся '
-          'завтра.';
-      messageColor = Colors.red.shade700;
-      puzzles.record(pz, ok: false);
-      setState(() {});
+      _markFailed();
+      shakes++;
+      final g = _gen;
+      setState(() {
+        errorSq = move.toAlgebraic;
+        message = 'Неверно. Попробуйте другой ход — или возьмите подсказку.';
+        messageColor = Colors.red.shade700;
+      });
+      Future.delayed(const Duration(milliseconds: 900), () {
+        if (mounted && g == _gen) setState(() => errorSq = null);
+      });
       return;
     }
+    hintLevel = 0;
+    hint = {};
+    arrow = null;
+    errorSq = null;
     last = {move.fromAlgebraic, move.toAlgebraic};
     game.make_move(move);
     idx++;
@@ -271,6 +282,64 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
     });
   }
 
+  /// Рейтинг и повторение учитывают только первую ошибку или подсказку.
+  void _markFailed() {
+    if (failedNow) return;
+    failedNow = true;
+    puzzles.record(p!, ok: false);
+  }
+
+  void _hint() {
+    final want = moveFromUci(game, p!.moves[idx]);
+    if (want == null) return;
+    _markFailed();
+    setState(() {
+      hintLevel++;
+      if (hintLevel == 1) {
+        hint = {want.fromAlgebraic};
+        message = 'Ходить нужно подсвеченной фигурой.';
+      } else {
+        arrow = [want.fromAlgebraic, want.toAlgebraic];
+        message = 'Ход показан стрелкой — сделайте его.';
+      }
+      messageColor = Colors.blue.shade800;
+    });
+  }
+
+  /// Доигрывает задачу до конца, чтобы увидеть всю идею.
+  Future<void> _solution() async {
+    _markFailed();
+    final g = ++_gen;
+    setState(() {
+      busy = true;
+      selected = null;
+      targets = {};
+      hint = {};
+      errorSq = null;
+      message = 'Смотрите решение…';
+      messageColor = Colors.blue.shade800;
+    });
+    final pz = p!;
+    while (idx < pz.moves.length) {
+      final m = moveFromUci(game, pz.moves[idx]);
+      if (m == null) break;
+      setState(() => arrow = [m.fromAlgebraic, m.toAlgebraic]);
+      await Future.delayed(const Duration(milliseconds: 800));
+      if (!mounted || g != _gen) return;
+      setState(() {
+        arrow = null;
+        _opp();
+      });
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (!mounted || g != _gen) return;
+    }
+    setState(() {
+      busy = false;
+      done = true;
+      message = 'Это решение. Задача вернётся для повторения.';
+    });
+  }
+
   bool _isMate(ch.Move m) {
     game.make_move(m);
     final r = game.in_checkmate;
@@ -281,9 +350,14 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
   void _solved() {
     done = true;
     busy = false;
-    final before = puzzles.shownRating;
-    puzzles.record(p!, ok: true);
-    message = 'Решено! Рейтинг $before → ${puzzles.shownRating}.';
+    if (failedNow) {
+      // Решена не с первого раза: остаётся в списке на повторение.
+      message = 'Решено! Но не с первой попытки — задача ещё вернётся.';
+    } else {
+      final before = puzzles.shownRating;
+      puzzles.record(p!, ok: true);
+      message = 'Решено! Рейтинг $before → ${puzzles.shownRating}.';
+    }
     messageColor = Colors.green.shade800;
     setState(() {});
   }
@@ -316,15 +390,19 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 20),
         children: [
-          BoardView(
-            game: game,
-            flipped: !userIsWhite,
-            selected: selected,
-            targets: targets,
-            lastMove: last,
-            arrow: arrow,
-            error: errorSq,
-            onTap: handleTap,
+          Shake(
+            trigger: shakes,
+            child: BoardView(
+              game: game,
+              flipped: !userIsWhite,
+              selected: selected,
+              targets: targets,
+              lastMove: last,
+              hint: hint,
+              arrow: arrow,
+              error: errorSq,
+              onTap: handleTap,
+            ),
           ),
           const SizedBox(height: 10),
           MessagePanel(
@@ -333,9 +411,35 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
                 ? C.sub
                 : messageColor == Colors.red.shade700
                 ? C.red
+                : messageColor == Colors.blue.shade800
+                ? C.blue
                 : C.green,
           ),
           const SizedBox(height: 12),
+          if (!done && p != null) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: ChunkyButton(
+                    primary: false,
+                    icon: Icons.lightbulb_outline,
+                    label: 'Подсказка',
+                    onPressed: canMove && hintLevel < 2 ? _hint : null,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ChunkyButton(
+                    primary: false,
+                    icon: Icons.visibility_outlined,
+                    label: 'Решение',
+                    onPressed: canMove ? _solution : null,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           ChunkyButton(
             icon: Icons.skip_next_rounded,
             label: done ? 'Следующая задача' : 'Пропустить',
