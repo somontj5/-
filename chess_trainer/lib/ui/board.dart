@@ -100,8 +100,7 @@ class BoardView extends StatefulWidget {
   final Set<String> hint;
   final String? error;
   final List<String>? arrow; // [откуда, куда]
-  final String? badgeSq; // клетка значка класса хода
-  final Mark? badge;
+  final Map<String, Mark> badges; // клетка → значок класса хода
   final Set<String> premove; // отложенный ход: [откуда, куда]
   final void Function(String square) onTap;
 
@@ -116,8 +115,7 @@ class BoardView extends StatefulWidget {
     this.hint = const {},
     this.error,
     this.arrow,
-    this.badgeSq,
-    this.badge,
+    this.badges = const {},
     this.premove = const {},
   });
 
@@ -144,8 +142,7 @@ class _BoardViewState extends State<BoardView> {
   Set<String> get lastMove => widget.lastMove;
   Set<String> get hint => widget.hint;
   Set<String> get premove => widget.premove;
-  String? get badgeSq => widget.badgeSq;
-  Mark? get badge => widget.badge;
+  Map<String, Mark> get badges => widget.badges;
   String? get error => widget.error;
   List<String>? get arrow => widget.arrow;
   void Function(String) get onTap => widget.onTap;
@@ -253,21 +250,22 @@ class _BoardViewState extends State<BoardView> {
                         child: SvgPicture.asset('assets/pieces/${p.key}.svg'),
                       ),
                     ),
-                  if (badge != null && badgeSq != null)
+                  for (final e in badges.entries)
                     Positioned(
+                      key: ValueKey('badge-${e.key}'),
                       left: (flipped
-                                  ? 7 - _files.indexOf(badgeSq![0])
-                                  : _files.indexOf(badgeSq![0])) *
+                                  ? 7 - _files.indexOf(e.key[0])
+                                  : _files.indexOf(e.key[0])) *
                               cell +
                           cell * 0.60,
                       top: (flipped
-                                  ? int.parse(badgeSq![1]) - 1
-                                  : 8 - int.parse(badgeSq![1])) *
+                                  ? int.parse(e.key[1]) - 1
+                                  : 8 - int.parse(e.key[1])) *
                               cell -
                           cell * 0.06,
                       width: cell * 0.46,
                       height: cell * 0.46,
-                      child: MarkBadge(mark: badge!, size: cell * 0.46),
+                      child: MarkBadge(mark: e.value, size: cell * 0.46),
                     ),
                 ]);
               }),

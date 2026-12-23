@@ -109,6 +109,12 @@ class AnalysisPanel extends StatelessWidget {
                   ? 'Считаю…'
                   : 'Оценка: ${evalText(a.whiteCp!)} (плюс — лучше белым)',
               style: const TextStyle(color: C.sub, fontSize: 13)),
+          if (last == null && shownPly > 0)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text('Оцениваю ход…',
+                  style: TextStyle(color: C.sub, fontSize: 13)),
+            ),
           if (last != null) ...[
             const SizedBox(height: 6),
             Row(children: [

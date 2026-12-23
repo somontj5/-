@@ -9,7 +9,7 @@
 - Без force-push. Ответы пользователю — по-русски.
 
 ## Задачи пользователя (в этом порядке делаю)
-1. [ ] Значки оценки ходов опаздывают. Причина: `BoardView` в bot_game_screen/friend_screen не слушает `LiveAnalysis`.
+1. [x] ГОТОВО (доска в ListenableBuilder, значки двух последних ходов, test/badge_test.dart). Значки оценки ходов опаздывали. Причина: `BoardView` в bot_game_screen/friend_screen не слушает `LiveAnalysis`.
 2. [ ] Боковые пути (`data/extras.dart` kVariations) и «для просмотра» (kViews): проверить по базе мастеров Lichess
        (`https://explorer.lichess.ovh/masters?play=e2e4,e7e5` — открыт без токена), чего нет — убрать; «для просмотра» убрать совсем.
 3. [ ] Задачи: один неверный ход сразу заканчивает задачу — дать повторить ход, подсказку, «показать решение».

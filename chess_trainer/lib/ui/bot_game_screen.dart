@@ -272,7 +272,10 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
       appBar: AppBar(title: Text('Партия $mine · ${widget.elo}')),
       body: GameBody(
         children: [
-          BoardView(
+          // Доска слушает анализ: значок появляется сразу, без нажатий.
+          ListenableBuilder(
+            listenable: analysis,
+            builder: (context, _) => BoardView(
             game: shown,
             flipped: widget.side == Side.black,
             selected: viewPly == null ? selected : null,
@@ -280,13 +283,9 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
             lastMove: lastMoveAt(sans, shownPly),
             arrow: viewPly == null ? arrow : null,
             premove: viewPly == null && pre != null ? {...pre!} : const {},
-            badge: analysis.on && shownPly > 0
-                ? analysis.reviews[shownPly - 1]?.mark
-                : null,
-            badgeSq: analysis.on && shownPly > 0
-                ? analysis.reviews[shownPly - 1]?.to
-                : null,
+            badges: analysis.badgesAt(shownPly, lastMoveAt(sans, shownPly)),
             onTap: handleTap,
+          ),
           ),
           const SizedBox(height: 8),
           HistoryBar(

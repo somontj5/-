@@ -141,14 +141,28 @@ class GameAnalyzer {
   bool available = false;
   final Map<String, PosEval> cache = {};
 
+  /// Подмена движка в тестах.
+  @visibleForTesting
+  static Future<List<EngLine>> Function(String fen)? debugSearch;
+
+  /// Позиции, которые считаются прямо сейчас: не запускаем поиск дважды.
+  final Map<String, Future<PosEval?>> _pending = {};
+
   Future<bool> start() async {
-    available = await _eng.start(hash: 8);
+    available = debugSearch != null || await _eng.start(hash: 8);
     return available;
   }
 
-  Future<PosEval?> eval(String fen, {int ms = 400}) async {
+  Future<PosEval?> eval(String fen, {int ms = 400}) {
     final c = cache[fen];
-    if (c != null) return c;
+    if (c != null) return Future.value(c);
+    // Блок без возврата значения: иначе whenComplete стал бы ждать сам себя.
+    return _pending[fen] ??= _search(fen, ms).whenComplete(() {
+      _pending.remove(fen);
+    });
+  }
+
+  Future<PosEval?> _search(String fen, int ms) async {
     final g = ch.Chess.fromFEN(fen);
     PosEval? r;
     if (g.in_checkmate) {
@@ -156,7 +170,9 @@ class GameAnalyzer {
     } else if (g.game_over) {
       r = const PosEval(0, '');
     } else if (available) {
-      final ls = await _eng.analyseMulti(fen, ms: ms, lines: 3);
+      final ls = debugSearch != null
+          ? await debugSearch!(fen)
+          : await _eng.analyseMulti(fen, ms: ms, lines: 3);
       if (ls.isNotEmpty) r = PosEval(ls.first.cp, ls.first.best, ls);
     }
     if (r != null) cache[fen] = r;
@@ -335,6 +351,19 @@ class LiveAnalysis extends ChangeNotifier {
   /// Ходы с ошибками, от худших.
   List<MoveReview> get worst => reviews.values.where((r) => isBad(r.mark)).toList()
     ..sort((a, b) => b.loss.compareTo(a.loss));
+
+  /// Значки для двух последних ходов (вашего и соперника), чтобы свой значок
+  /// не пропадал после ответа. [lastMove] — клетки последнего хода.
+  Map<String, Mark> badgesAt(int shownPly, Set<String> lastMove) {
+    if (!on) return const {};
+    final res = <String, Mark>{};
+    final prev = reviews[shownPly - 2];
+    // Фигуру могли только что взять — тогда старый значок не показываем.
+    if (prev != null && !lastMove.contains(prev.to)) res[prev.to] = prev.mark;
+    final cur = reviews[shownPly - 1];
+    if (cur != null) res[cur.to] = cur.mark;
+    return res;
+  }
 
   /// Доля белых на полосе оценки, от 0 до 1.
   double get whiteShare {

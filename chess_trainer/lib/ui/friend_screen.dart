@@ -474,7 +474,10 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
                         style: TextStyle(fontSize: 13))),
               ]),
             ),
-          BoardView(
+          // Доска слушает анализ: значок появляется сразу, без нажатий.
+          ListenableBuilder(
+            listenable: analysis,
+            builder: (context, _) => BoardView(
             game: shown,
             flipped: _flipped,
             selected: viewPly == null ? selected : null,
@@ -482,13 +485,9 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
             lastMove: lastMoveAt(sans, shownPly),
             arrow: viewPly == null ? arrow : null,
             premove: viewPly == null && pre != null ? {...pre!} : const {},
-            badge: analysis.on && shownPly > 0
-                ? analysis.reviews[shownPly - 1]?.mark
-                : null,
-            badgeSq: analysis.on && shownPly > 0
-                ? analysis.reviews[shownPly - 1]?.to
-                : null,
+            badges: analysis.badgesAt(shownPly, lastMoveAt(sans, shownPly)),
             onTap: handleTap,
+          ),
           ),
           const SizedBox(height: 8),
           HistoryBar(
