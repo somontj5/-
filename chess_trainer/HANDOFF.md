@@ -17,7 +17,7 @@
 5. [x] ГОТОВО И В РЕПО (coach.dart, analysis.dart, games.dart, review_screen.dart, analysis_tab.dart).
 6. [x] ГОТОВО И В РЕПО (5 вкладок, progress_tab.dart, вкладки в карточке линии). flutter test: 28/28.
 7. [ ] Готово: t_wurzburger сверен (совпадает с Википедией), trapmeta пуст, версия 1.7.0+9, README.
-       Осталось: analyze + test; APK; веб-превью; отчёт.
+       analyze + test (29/29) и APK готовы. Осталось: проверка анализа настоящим движком; веб-превью; отчёт.
 После КАЖДОГО пункта и подпункта: обновить этот файл, commit, push. Проверять `git show --stat HEAD`, что код попал в коммит.
 
 ## План пунктов 5–6
