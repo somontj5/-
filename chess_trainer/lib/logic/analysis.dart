@@ -365,6 +365,15 @@ class LiveAnalysis extends ChangeNotifier {
       _review(ply, moves, fens, before, after);
       notifyListeners();
     }
+    // Два последних хода разбирались раньше предыдущих: пересчитываем их,
+    // чтобы учесть ошибку соперника ходом раньше («упущено»).
+    for (var ply = math.max(0, n - 2); ply < n; ply++) {
+      final before = az.cache[fens[ply]], after = az.cache[fens[ply + 1]];
+      if (before != null && after != null) {
+        _review(ply, moves, fens, before, after);
+      }
+    }
+    if (n > 0) notifyListeners();
   }
 
   void _setEval(int i, String fen, PosEval e, bool current) {
@@ -408,6 +417,15 @@ class LiveAnalysis extends ChangeNotifier {
         : (isBad(mark) ? '$known $auto' : known);
     reviews[ply] = MoveReview(ply, sans[ply], mark, moveLoss(uci, before, after),
         bs, mv.toAlgebraic, why, before.best.isEmpty ? null : before.best);
+  }
+
+  /// Средняя точность стороны по разобранным ходам, 0–100.
+  double? accuracy(bool white) {
+    final xs = [
+      for (final r in reviews.values)
+        if (r.ply.isEven == white) moveAccuracy(r.loss)
+    ];
+    return xs.isEmpty ? null : xs.reduce((a, b) => a + b) / xs.length;
   }
 
   /// Ходы с ошибками, от худших.
