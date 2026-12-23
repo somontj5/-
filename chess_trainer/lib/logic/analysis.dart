@@ -4,6 +4,8 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../data/explain.dart';
+import 'coach.dart';
 import 'engine.dart';
 import 'uci.dart';
 
@@ -34,6 +36,22 @@ double winPct(int cp) {
   final c = cp.clamp(-1500, 1500);
   return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * c)) - 1);
 }
+
+/// Потеря шансов на выигрыш. Лучший ход движка потерь не имеет; если ход есть
+/// среди вариантов того же поиска, сравниваем оценки одной глубины — так
+/// разброс двух разных поисков не превращает хороший ход в «неточность».
+double moveLoss(String uci, PosEval before, PosEval after) {
+  if (uci == before.best) return 0;
+  var played = -after.cp;
+  for (final l in before.lines) {
+    if (l.best == uci) played = l.cp;
+  }
+  return math.max(0.0, winPct(before.cp) - winPct(played));
+}
+
+/// Точность одного хода 0–100 (формула Lichess).
+double moveAccuracy(double loss) =>
+    (103.1668 * math.exp(-0.04354 * loss) - 3.1669).clamp(0.0, 100.0);
 
 /// Классы, которые считаются ошибками.
 bool isBad(Mark m) =>
@@ -137,7 +155,9 @@ List<String> fensFromSans(List<String> sans) {
 
 /// Анализ партии: отдельный экземпляр Stockfish без ограничения силы.
 class GameAnalyzer {
-  final UciEngine _eng = UciEngine(2);
+  /// У каждого открытого анализа свой процесс движка.
+  GameAnalyzer([int engineId = 2]) : _eng = UciEngine(engineId);
+  final UciEngine _eng;
   bool available = false;
   final Map<String, PosEval> cache = {};
 
@@ -194,7 +214,10 @@ class MoveReview {
   final double loss; // потеря шансов на выигрыш, в процентных пунктах
   final String? bestSan;
   final String to; // клетка, куда пошла фигура
-  const MoveReview(this.ply, this.san, this.mark, this.loss, this.bestSan, this.to);
+  final String why; // объяснение словами
+  final String? bestUci;
+  const MoveReview(this.ply, this.san, this.mark, this.loss, this.bestSan, this.to,
+      [this.why = '', this.bestUci]);
 
   String get label =>
       '${ply ~/ 2 + 1}${ply.isEven ? '.' : '...'}$san${markSign(mark)}';
@@ -215,11 +238,17 @@ Mark classifyMove({
   final uci =
       '${move.fromAlgebraic}${move.toAlgebraic}${move.promotion?.name ?? ''}';
   final bestWp = winPct(before.cp);
-  final afterWp = winPct(-after.cp);
-  final loss = math.max(0.0, bestWp - afterWp);
   final isBest = uci == before.best ||
       (before.best.length >= 4 && uci.startsWith(before.best) && uci.length == 4);
-  if (inBook) return Mark.book;
+  final loss = moveLoss(uci, before, after);
+  final afterWp = bestWp - loss;
+  // Ход из книги, но явно плохой (ловушка), «теорией» не называем.
+  if (inBook && loss <= 10) return Mark.book;
+
+  // Был форсированный мат, а после хода его нет.
+  if (!isBest && before.cp >= 9000 && after.cp > -9000) {
+    return Mark.miss;
+  }
 
   if (loss >= 10 &&
       (prevOppMark == Mark.mistake ||
@@ -271,7 +300,14 @@ Mark classifyMove({
 
 /// Анализ партии «на ходу»: оценка позиции, классы ходов, лучший ход.
 class LiveAnalysis extends ChangeNotifier {
-  final GameAnalyzer az = GameAnalyzer();
+  LiveAnalysis({int engineId = 2, this.ms = 600}) : az = GameAnalyzer(engineId);
+  final GameAnalyzer az;
+
+  /// Время на позицию.
+  final int ms;
+
+  /// Оценки с точки зрения белых по номеру позиции (для графика).
+  final Map<int, int> evals = {};
   bool on = false;
   bool starting = false;
   bool unavailable = false;
@@ -302,50 +338,76 @@ class LiveAnalysis extends ChangeNotifier {
   Future<void> update(List<String> sans) async {
     if (!on || unavailable || _disposed) return;
     final gen = ++_gen;
-    final fens = fensFromSans(sans);
+    final moves = List.of(sans);
+    final fens = fensFromSans(moves);
+    final n = fens.length - 1;
     // Партия началась заново.
-    reviews.removeWhere((k, _) => k >= sans.length);
-    final evals = <PosEval?>[];
-    for (var i = 0; i < fens.length; i++) {
-      final e = await az.eval(fens[i], ms: 400);
-      if (gen != _gen || _disposed) return;
-      if (e == null) return;
-      evals.add(e);
-      if (i > 0) {
-        final ply = i - 1;
-        final pos = ch.Chess.fromFEN(fens[ply]);
-        final mv = moveFromSan(pos, sans[ply]);
-        if (mv != null) {
-          final prevMark = ply > 0 ? reviews[ply - 1]?.mark : null;
-          String? prevTo;
-          if (ply > 0) {
-            final pp = ch.Chess.fromFEN(fens[ply - 1]);
-            prevTo = moveFromSan(pp, sans[ply - 1])?.toAlgebraic;
-          }
-          final before = evals[ply]!;
-          final mark = classifyMove(
-            pos: pos,
-            move: mv,
-            before: before,
-            after: e,
-            inBook: ply < 24 && OpeningBook.has(fens[i]),
-            prevOppMark: prevMark,
-            prevTo: prevTo,
-          );
-          final loss = math.max(0.0, winPct(before.cp) - winPct(-e.cp));
-          String? bs;
-          final bm = moveFromUci(pos, before.best);
-          if (bm != null) bs = pos.move_to_san(bm);
-          reviews[ply] =
-              MoveReview(ply, sans[ply], mark, loss, bs, mv.toAlgebraic);
-        }
-      }
-      if (i == fens.length - 1) {
-        whiteCp = GameAnalyzer.whiteCp(fens[i], e);
-        bestUci = e.best.isEmpty ? null : e.best;
-      }
+    reviews.removeWhere((k, v) => k >= moves.length || v.san != moves[k]);
+    evals.removeWhere((k, _) => k > n);
+    // Сначала два последних хода (их значки нужны сразу), потом остальные.
+    final order = [
+      if (n >= 1) n - 1,
+      if (n >= 2) n - 2,
+      for (var p = 0; p < n - 2; p++) p,
+    ];
+    if (n == 0) {
+      final e = await az.eval(fens[0], ms: ms);
+      if (e == null || gen != _gen || _disposed) return;
+      _setEval(0, fens[0], e, true);
+    }
+    for (final ply in order) {
+      final before = await az.eval(fens[ply], ms: ms);
+      if (gen != _gen || _disposed || before == null) return;
+      final after = await az.eval(fens[ply + 1], ms: ms);
+      if (gen != _gen || _disposed || after == null) return;
+      _setEval(ply, fens[ply], before, false);
+      _setEval(ply + 1, fens[ply + 1], after, ply + 1 == n);
+      _review(ply, moves, fens, before, after);
       notifyListeners();
     }
+  }
+
+  void _setEval(int i, String fen, PosEval e, bool current) {
+    evals[i] = GameAnalyzer.whiteCp(fen, e);
+    if (current) {
+      whiteCp = evals[i];
+      bestUci = e.best.isEmpty ? null : e.best;
+      notifyListeners();
+    }
+  }
+
+  void _review(int ply, List<String> sans, List<String> fens, PosEval before,
+      PosEval after) {
+    final pos = ch.Chess.fromFEN(fens[ply]);
+    final mv = moveFromSan(pos, sans[ply]);
+    if (mv == null) return;
+    String? prevTo;
+    if (ply > 0) {
+      final pp = ch.Chess.fromFEN(fens[ply - 1]);
+      prevTo = moveFromSan(pp, sans[ply - 1])?.toAlgebraic;
+    }
+    final mark = classifyMove(
+      pos: pos,
+      move: mv,
+      before: before,
+      after: after,
+      inBook: ply < 24 && OpeningBook.has(fens[ply + 1]),
+      prevOppMark: reviews[ply - 1]?.mark,
+      prevTo: prevTo,
+    );
+    final uci =
+        '${mv.fromAlgebraic}${mv.toAlgebraic}${mv.promotion?.name ?? ''}';
+    final bm = moveFromUci(pos, before.best);
+    final bs = bm == null ? null : pos.move_to_san(bm);
+    // Для ходов известных линий есть объяснение, написанное вручную.
+    final known = Explain.of(sans, ply);
+    final auto = explainMove(
+        pos: pos, move: mv, mark: mark, before: before, after: after);
+    final why = known == null
+        ? auto
+        : (isBad(mark) ? '$known $auto' : known);
+    reviews[ply] = MoveReview(ply, sans[ply], mark, moveLoss(uci, before, after),
+        bs, mv.toAlgebraic, why, before.best.isEmpty ? null : before.best);
   }
 
   /// Ходы с ошибками, от худших.

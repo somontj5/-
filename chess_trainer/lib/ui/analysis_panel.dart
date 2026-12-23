@@ -127,11 +127,15 @@ class AnalysisPanel extends StatelessWidget {
                       style: TextStyle(
                           fontWeight: FontWeight.w800,
                           color: markColor(last.mark))),
-                  if (isBad(last.mark) && last.bestSan != null)
-                    TextSpan(text: 'Лучше было ${last.bestSan}.'),
                 ]), style: const TextStyle(fontSize: 14, height: 1.3)),
               ),
             ]),
+            if (last.why.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(last.why,
+                    style: const TextStyle(fontSize: 13.5, height: 1.35)),
+              ),
           ],
           if (showBest && best != null && viewPly == null) ...[
             const SizedBox(height: 8),
