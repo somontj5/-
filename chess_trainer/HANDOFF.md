@@ -16,7 +16,8 @@
 4. [x] ГОТОВО (904/904, источник tools/explain/*.txt → python3 tools/explain.py → assets/explain.txt; why.dart удалён). Убрать «Зачем это учить»; вместо неё написанное вручную объяснение к КАЖДОМУ ходу.
 5. [ ] Анализ партии умнее. ЕСТЬ в репо: logic/coach.dart, classifyMove, test/coach_test.dart.
        Снова готово: logic/games.dart (test/games_test.dart), accuracy() в LiveAnalysis.
-       НЕТ: ui/review_screen.dart, ui/analysis_tab.dart, сохранение партий из экранов игры, test/review_test.dart.
+       Готово также: ui/review_screen.dart, test/review_test.dart.
+       НЕТ: ui/analysis_tab.dart, сохранение партий и кнопка «Разбор» в экранах игры, глобальный games в main.dart.
 6. [ ] Навигация по вкладкам (Учить(Дебюты|Ловушки) / Задачи / Играть(Бот|Друг) / Анализ / Прогресс; в карточке линии Объяснение|Ходы|О линии).
 7. [ ] (а) сверить t_wurzburger и lib/data/trapmeta.dart; (б) версия 1.7.0+9, README; (в) analyze + test; (г) APK; (д) веб-превью; (е) отчёт.
 После КАЖДОГО пункта и подпункта: обновить этот файл, commit, push.
