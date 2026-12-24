@@ -16,6 +16,8 @@ class GameLayout extends StatelessWidget {
   final List<Widget> actions;
   final Widget? overlay; // итог партии поверх доски
   final Widget? banner; // например, «связь потеряна»
+  final int? viewing; // сколько полуходов сейчас на доске
+  final void Function(int ply)? onView; // касание хода в записи
 
   const GameLayout({
     super.key,
@@ -27,6 +29,8 @@ class GameLayout extends StatelessWidget {
     this.evalShare,
     this.overlay,
     this.banner,
+    this.viewing,
+    this.onView,
   });
 
   static const _edge = 60.0; // одинаково сверху и снизу — доска по центру
@@ -40,7 +44,8 @@ class GameLayout extends StatelessWidget {
         children: [
           SizedBox(
             height: _edge,
-            child: banner ?? _MoveStrip(sans: sans),
+            child: banner ??
+                _MoveStrip(sans: sans, viewing: viewing, onView: onView),
           ),
           Expanded(
             child: LayoutBuilder(
@@ -98,7 +103,9 @@ class GameLayout extends StatelessWidget {
 /// Запись партии одной прокручиваемой строкой.
 class _MoveStrip extends StatelessWidget {
   final List<String> sans;
-  const _MoveStrip({required this.sans});
+  final int? viewing;
+  final void Function(int)? onView;
+  const _MoveStrip({required this.sans, this.viewing, this.onView});
 
   @override
   Widget build(BuildContext context) {
@@ -111,15 +118,21 @@ class _MoveStrip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           children: [
             for (var i = sans.length - 1; i >= 0; i--)
-              Center(
-                child: Padding(
-                  padding: EdgeInsets.only(right: i.isOdd ? 8 : 2),
-                  child: Text(
-                    i.isEven ? '${i ~/ 2 + 1}. ${sans[i]} ' : sans[i],
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: i == sans.length - 1 ? C.text : C.sub,
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onView == null ? null : () => onView!(i + 1),
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: i.isOdd ? 8 : 2),
+                    child: Text(
+                      i.isEven ? '${i ~/ 2 + 1}. ${sans[i]} ' : sans[i],
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: i == (viewing ?? sans.length) - 1
+                            ? C.text
+                            : C.sub,
+                      ),
                     ),
                   ),
                 ),

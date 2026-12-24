@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/lines.dart';
 import '../logic/clock.dart';
+import '../logic/engine.dart';
 import '../logic/net.dart';
 import 'bot_game_screen.dart';
 import 'friend_screen.dart';
@@ -22,8 +23,8 @@ class _PlayTabState extends State<PlayTab> {
   static PlayMode mode = PlayMode.bot;
   static TimeControl time = TimeControl.all[4];
   static bool analysis = false;
-  static int elo = 1700;
-  static Side side = Side.white;
+  static int elo = 1600;
+  static Side? side = Side.white; // null — случайный цвет
   static bool autoFlip = false;
 
   final ip = TextEditingController();
@@ -188,21 +189,30 @@ class _PlayTabState extends State<PlayTab> {
         ],
         if (mode == PlayMode.bot) ...[
           _head('СИЛА БОТА'),
-          _row([
-            for (final e in const [1600, 1700, 1800])
-              _choice(
-                selected: elo == e,
-                onTap: () => setState(() => elo = e),
-                child: _text('$e'),
-              ),
-          ]),
+          for (var r = 0; r < 2; r++) ...[
+            if (r > 0) const SizedBox(height: 8),
+            _row([
+              for (final l in BotLevel.all.skip(r * 5).take(5))
+                _choice(
+                  selected: elo == l.elo,
+                  onTap: () => setState(() => elo = l.elo),
+                  child: _text(l.label),
+                ),
+            ]),
+          ],
+        ],
+        if (mode != PlayMode.local) ...[
           _head('ЦВЕТ'),
           _row([
-            for (final s in Side.values)
+            for (final (s, label) in const [
+              (Side.white, 'Белые'),
+              (null, 'Случайный'),
+              (Side.black, 'Чёрные'),
+            ])
               _choice(
                 selected: side == s,
                 onTap: () => setState(() => side = s),
-                child: _text(s == Side.white ? 'Белые' : 'Чёрные'),
+                child: _text(label),
               ),
           ]),
         ],
@@ -230,7 +240,8 @@ class _PlayTabState extends State<PlayTab> {
             onPressed: () => _push(
               mode == PlayMode.bot
                   ? BotGameScreen(
-                      side: side,
+                      side: side ?? randomSide(),
+                      randomSide: side == null,
                       elo: elo,
                       time: time,
                       analysisOn: analysis,
@@ -246,7 +257,10 @@ class _PlayTabState extends State<PlayTab> {
           ChunkyButton(
             icon: Icons.add,
             label: 'Создать игру',
-            onPressed: () => _push(_HostScreen(time: time, analysis: analysis)),
+            onPressed: () => _push(_HostScreen(
+                time: time,
+                analysis: analysis,
+                side: side ?? randomSide())),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -276,7 +290,9 @@ class _PlayTabState extends State<PlayTab> {
 class _HostScreen extends StatefulWidget {
   final TimeControl time;
   final bool analysis;
-  const _HostScreen({required this.time, required this.analysis});
+  final Side side;
+  const _HostScreen(
+      {required this.time, required this.analysis, required this.side});
 
   @override
   State<_HostScreen> createState() => _HostScreenState();
@@ -313,6 +329,7 @@ class _HostScreenState extends State<_HostScreen> {
     handedOver = true;
     host.send({
       't': 'start',
+      'host': widget.side == Side.white ? 'w' : 'b',
       'an': widget.analysis,
       'sec': widget.time.seconds,
       'inc': widget.time.inc,
@@ -321,7 +338,7 @@ class _HostScreenState extends State<_HostScreen> {
       MaterialPageRoute(
         builder: (_) => FriendGameScreen(
           link: host,
-          mine: Side.white,
+          mine: widget.side,
           time: widget.time,
           analysisOn: widget.analysis,
         ),

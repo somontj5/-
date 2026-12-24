@@ -218,6 +218,8 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
         }
       case 'start':
         setState(() {
+          // Цвет хозяина выбран им (в том числе случайно).
+          if (!isHost) side = m['host'] == 'b' ? Side.white : Side.black;
           started = true;
           clock.dispose();
           clock = _newClock(TimeControl(
@@ -337,6 +339,8 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
           final last = lastMoveAt(sans, shownPly);
           return GameLayout(
             sans: sans,
+            viewing: cur,
+            onView: (p) => _view(p >= sans.length ? null : p),
             banner: waiting == null
                 ? null
                 : Row(mainAxisAlignment: MainAxisAlignment.center, children: [

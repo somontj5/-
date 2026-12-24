@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/lines.dart';
 import '../main.dart' show progress, puzzles;
+import 'ai_screen.dart';
 import 'line_screen.dart';
 import 'theme.dart';
 
@@ -33,6 +34,21 @@ class ProgressTab extends StatelessWidget {
                   'Задачи: рейтинг ${puzzles.rating.round()} · '
                   'решено ${puzzles.solvedTotal} · ошибок ${puzzles.failedTotal}',
                   style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(height: 8),
+            Material(
+              color: C.surface,
+              borderRadius: BorderRadius.circular(12),
+              child: ListTile(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+                leading: const Icon(Icons.auto_awesome, color: C.gold),
+                title: const Text('Комментарии ИИ',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AiScreen())),
+              ),
             ),
             const SizedBox(height: 18),
             Text(due.isEmpty ? 'Повторять пока нечего.' : 'Пора повторить',

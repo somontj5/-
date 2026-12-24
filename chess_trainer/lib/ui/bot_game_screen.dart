@@ -18,12 +18,14 @@ class BotGameScreen extends StatefulWidget {
   final int elo;
   final TimeControl time;
   final bool analysisOn;
+  final bool randomSide; // цвет выбран случайно: новая партия бросает заново
   const BotGameScreen(
       {super.key,
       required this.side,
-      this.elo = 1700,
+      this.elo = 1600,
       this.time = TimeControl.none,
-      this.analysisOn = false});
+      this.analysisOn = false,
+      this.randomSide = false});
 
   @override
   State<BotGameScreen> createState() => _BotGameScreenState();
@@ -47,13 +49,15 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
   final String gameId = SavedGame.newId();
 
   bool get _userWhite => widget.side == Side.white;
+  late final BotLevel level = BotLevel.of(widget.elo);
+  String get _botName => 'Бот ${level.label}';
   bool get _userTurn => (game.turn == ch.Color.WHITE) == _userWhite;
 
   void _save() {
     if (sans.isEmpty) return;
     games.save(SavedGame(
         id: gameId,
-        title: 'Бот ${widget.elo} · вы ${_userWhite ? 'белыми' : 'чёрными'}',
+        title: '$_botName · вы ${_userWhite ? 'белыми' : 'чёрными'}',
         result: result ?? '',
         white: _userWhite,
         sans: List.of(sans)));
@@ -82,7 +86,10 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
 
   Future<void> _boot() async {
     if (widget.analysisOn) _startAnalysis();
-    await engine.start(elo: widget.elo, hash: 16);
+    await engine.start(
+        elo: level.uciElo,
+        hash: level.max ? 48 : 16,
+        threads: level.max ? UciEngine.analysisThreads : 1);
     if (!mounted || _gone) return;
     if (!_userTurn) {
       _botMove();
@@ -165,8 +172,15 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
   Future<void> _botMove() async {
     setState(() => thinking = true);
     final started = DateTime.now();
-    final c =
-        await bot.chooseSmart(game, history, engine.ready ? engine : null);
+    // В цейтноте бот думает быстрее.
+    var ms = level.ms;
+    if (widget.time.timed) {
+      final left = clock.left(!_userWhite).inMilliseconds;
+      ms = (left ~/ 30).clamp(50, level.ms);
+    }
+    final c = await bot.chooseSmart(
+        game, history, engine.ready ? engine : null,
+        level: level, ms: ms);
     final spent = DateTime.now().difference(started).inMilliseconds;
     if (spent < 500) await Future.delayed(Duration(milliseconds: 500 - spent));
     if (!mounted || _gone || result != null) return;
@@ -213,7 +227,8 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
 
   void _again() => Navigator.of(context).pushReplacement(MaterialPageRoute(
       builder: (_) => BotGameScreen(
-          side: widget.side,
+          side: widget.randomSide ? randomSide() : widget.side,
+          randomSide: widget.randomSide,
           elo: widget.elo,
           time: widget.time,
           analysisOn: widget.analysisOn)));
@@ -230,7 +245,7 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
   Widget _bar(bool white) {
     final isBot = white != _userWhite;
     return PlayerBar(
-      name: isBot ? 'Бот ${widget.elo}' : 'Вы',
+      name: isBot ? _botName : 'Вы',
       white: white,
       game: game,
       clock: clock,
@@ -251,6 +266,8 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
           final eval = analysis.evals[shownPly] ?? analysis.whiteCp;
           return GameLayout(
             sans: sans,
+            viewing: cur,
+            onView: (p) => _view(p >= sans.length ? null : p),
             top: _bar(!_userWhite),
             bottom: _bar(_userWhite),
             evalShare: analysis.on

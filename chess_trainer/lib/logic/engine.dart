@@ -7,6 +7,8 @@ import 'analysis.dart';
 import 'progress.dart';
 import 'uci.dart';
 
+Side randomSide() => Random().nextBool() ? Side.white : Side.black;
+
 /// Находит ход по записи SAN (без учёта + и #).
 ch.Move? moveFromSan(ch.Chess g, String san) {
   final want = normSan(san);
@@ -25,6 +27,61 @@ ch.Move? moveFromSquares(ch.Chess g, String from, String to) {
     }
   }
   return res;
+}
+
+/// Уровень бота. До 1320 Stockfish не умеет играть слабо сам, поэтому бот
+/// выбирает из нескольких его вариантов «по-человечески» и иногда зевает.
+/// Числа рейтинга приблизительные.
+class BotLevel {
+  final int elo;
+  final double spread; // чем больше, тем чаще берёт ход похуже
+  final double random; // доля полностью случайных ходов
+  final int ms;
+  const BotLevel(this.elo, {this.spread = 0, this.random = 0, this.ms = 700});
+
+  bool get human => spread > 0;
+  bool get max => elo >= 3200;
+
+  /// Ограничение силы для движка (null — без ограничения).
+  int? get uciElo => human || max ? null : elo;
+
+  /// Новички дебютных линий не знают.
+  bool get usesBook => elo >= 1300;
+  String get label => max ? 'Макс' : '$elo';
+
+  static const all = [
+    BotLevel(400, spread: 18, random: 0.25, ms: 120),
+    BotLevel(700, spread: 11, random: 0.12, ms: 150),
+    BotLevel(1000, spread: 7, random: 0.05, ms: 200),
+    BotLevel(1300, spread: 4, random: 0.02, ms: 250),
+    BotLevel(1600),
+    BotLevel(1800),
+    BotLevel(2000),
+    BotLevel(2300),
+    BotLevel(2600, ms: 1000),
+    BotLevel(3200, ms: 1500),
+  ];
+
+  static BotLevel of(int elo) =>
+      all.firstWhere((l) => l.elo >= elo, orElse: () => all.last);
+}
+
+/// Выбор хода слабым ботом из вариантов движка [lines] (лучший первым).
+String pickHuman(
+    List<EngLine> lines, List<String> legal, BotLevel level, Random rnd) {
+  // Мат в один видят почти все.
+  if (lines.first.cp >= 9999 && rnd.nextDouble() > level.random) {
+    return lines.first.best;
+  }
+  if (rnd.nextDouble() < level.random) return legal[rnd.nextInt(legal.length)];
+  final best = winPct(lines.first.cp);
+  final w = [for (final l in lines) exp((winPct(l.cp) - best) / level.spread)];
+  var r = rnd.nextDouble() * w.fold(0.0, (s, x) => s + x);
+  for (var i = 0; i < lines.length; i++) {
+    r -= w[i];
+    if (r <= 0) return lines[i].best;
+  }
+  return lines.first.best;
 }
 
 class BotChoice {
@@ -105,11 +162,23 @@ class BotBrain {
   /// Книга, а после неё — Stockfish с ограничением силы.
   /// Если движка нет, играет простой встроенный бот.
   Future<BotChoice> chooseSmart(
-      ch.Chess g, List<String> history, UciEngine? engine) async {
-    final b = bookMove(g, history);
+      ch.Chess g, List<String> history, UciEngine? engine,
+      {BotLevel level = const BotLevel(1700), int? ms}) async {
+    final b = level.usesBook ? bookMove(g, history) : null;
     if (b != null) return b;
-    if (engine != null && engine.ready) {
-      final r = await engine.analyse(g.fen, ms: 700);
+    final time = ms ?? level.ms;
+    if (engine != null && engine.ready && level.human) {
+      final lines = await engine.analyseMulti(g.fen, ms: time, lines: 12);
+      if (lines.isNotEmpty) {
+        final legal = [
+          for (final m in g.generate_moves())
+            '${m.fromAlgebraic}${m.toAlgebraic}${m.promotion?.name ?? ''}'
+        ];
+        final m = moveFromUci(g, pickHuman(lines, legal, level, _rnd));
+        if (m != null) return BotChoice(m, null);
+      }
+    } else if (engine != null && engine.ready) {
+      final r = await engine.analyse(g.fen, ms: time);
       if (r != null) {
         final m = moveFromUci(g, r.best);
         if (m != null) return BotChoice(m, null);

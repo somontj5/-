@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
@@ -19,7 +20,7 @@ class EngLine {
   const EngLine(this.cp, this.best, this.pv);
 }
 
-/// Stockfish 11, запущенный отдельным процессом (см. MainActivity.kt).
+/// Stockfish 16 (NNUE), запущенный отдельным процессом (см. MainActivity.kt).
 /// Если движка нет (тесты, веб), [start] возвращает false, а приложение
 /// переходит на встроенный простой бот.
 class UciEngine {
@@ -37,7 +38,15 @@ class UciEngine {
   bool ready = false;
   Future<void> _lock = Future.value();
 
-  Future<bool> start({int? elo, int hash = 16}) async {
+  static const netName = 'nn-5af11540bbfe.nnue';
+  static const netSize = 40119326;
+
+  /// Потоки для анализа: половина ядер, не больше четырёх.
+  static int get analysisThreads =>
+      (Platform.numberOfProcessors ~/ 2).clamp(1, 4);
+
+  Future<bool> start({int? elo, int hash = 16, int threads = 1}) async {
+    _mpv = 1;
     try {
       await _m.invokeMethod('start', {'id': id});
     } catch (_) {
@@ -51,11 +60,19 @@ class UciEngine {
     await Future.delayed(const Duration(milliseconds: 150));
     try {
       await _ask('uci', 'uciok');
-      _send('setoption name Threads value 1');
+      _send('setoption name Threads value $threads');
       _send('setoption name Hash value $hash');
       if (elo != null) {
         _send('setoption name UCI_LimitStrength value true');
         _send('setoption name UCI_Elo value $elo');
+      }
+      try {
+        final net = await _m.invokeMethod<String>(
+            'net', {'name': netName, 'size': netSize});
+        _send('setoption name EvalFile value $net');
+      } catch (_) {
+        // Нет места под сеть — движок считает по старой формуле.
+        _send('setoption name Use NNUE value false');
       }
       await _ask('isready', 'readyok');
       ready = true;
@@ -71,7 +88,7 @@ class UciEngine {
   Future<void> _ask(String cmd, String until) {
     final f = _ctrl.stream
         .firstWhere((l) => l.startsWith(until))
-        .timeout(const Duration(seconds: 6));
+        .timeout(const Duration(seconds: 12));
     _send(cmd);
     return f;
   }

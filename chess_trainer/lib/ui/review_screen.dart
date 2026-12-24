@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/explain.dart';
 import '../data/lines.dart';
 import '../logic/analysis.dart';
+import '../logic/facts.dart';
+import '../logic/gemini.dart';
+import 'ai_screen.dart';
 import 'analysis_panel.dart';
 import 'board.dart';
 import 'mark_style.dart';
@@ -25,16 +30,86 @@ class ReviewScreen extends StatefulWidget {
 
 class _ReviewScreenState extends State<ReviewScreen> {
   // Свой процесс движка, чтобы не мешать анализу идущей партии.
-  final LiveAnalysis a = LiveAnalysis(engineId: 3, ms: 1300);
+  final LiveAnalysis a = LiveAnalysis(engineId: 3, ms: 1500);
   late final List<String> sans = List.of(widget.sans);
   int at = 0; // сколько полуходов показано
   bool showBest = false;
   bool finished = false;
 
+  final Gemini gemini = Gemini();
+  final Map<String, String> ai = {}; // ход и класс → комментарий
+  final Map<String, String> aiError = {};
+  final Set<String> aiBusy = {};
+  Timer? _aiTimer;
+  String? _aiWanted;
+
   @override
   void initState() {
     super.initState();
+    a.addListener(_wantAi);
     _run();
+  }
+
+  String _aiKey(MoveReview r) => '${r.ply}-${r.mark.name}';
+
+  /// Комментарий к открытому ходу. С задержкой, чтобы не тратить запросы,
+  /// пока ходы быстро листают.
+  void _wantAi() {
+    final r = at == 0 ? null : a.reviews[at - 1];
+    final k = r == null ? null : _aiKey(r);
+    if (k == _aiWanted) return;
+    _aiWanted = k;
+    _aiTimer?.cancel();
+    if (r == null || !AiSettings.ready) return;
+    _aiTimer = Timer(const Duration(milliseconds: 800), () => _ask(r));
+  }
+
+  Future<void> _ask(MoveReview r) async {
+    final k = _aiKey(r);
+    if (ai.containsKey(k) || aiBusy.contains(k) || !mounted) return;
+    setState(() {
+      aiBusy.add(k);
+      aiError.remove(k);
+    });
+    try {
+      final fens = fensFromSans(sans);
+      final before = await a.az.eval(fens[r.ply], ms: a.ms);
+      final after = await a.az.eval(fens[r.ply + 1], ms: a.ms);
+      if (before == null || after == null || !mounted) return;
+      // Угрозы: что будет, если одной из сторон пропустить ход.
+      final p0 = passFen(fens[r.ply]), p1 = passFen(fens[r.ply + 1]);
+      final passBefore = p0 == null ? null : await a.az.eval(p0, ms: 900);
+      final passAfter = p1 == null ? null : await a.az.eval(p1, ms: 900);
+      if (!mounted) return;
+      final text = await aiComment(
+          gemini,
+          buildFacts(
+              sans: sans,
+              review: r,
+              before: before,
+              after: after,
+              passBefore: passBefore,
+              passAfter: passAfter));
+      ai[k] = text;
+    } on GeminiError catch (e) {
+      aiError[k] = e.message;
+    } catch (_) {
+      aiError[k] = 'Не получилось составить комментарий';
+    } finally {
+      aiBusy.remove(k);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _setup() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const AiScreen()));
+    if (!mounted) return;
+    setState(() {
+      aiError.clear();
+      _aiWanted = null;
+    });
+    _wantAi();
   }
 
   Future<void> _run() async {
@@ -49,20 +124,32 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   @override
   void dispose() {
+    _aiTimer?.cancel();
+    gemini.close();
+    a.removeListener(_wantAi);
     a.shutdown();
     a.dispose();
     super.dispose();
   }
 
-  void _go(int i) => setState(() {
-        at = i.clamp(0, sans.length);
-        showBest = false;
-      });
+  void _go(int i) {
+    setState(() {
+      at = i.clamp(0, sans.length);
+      showBest = false;
+    });
+    _wantAi();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(title: Text(widget.title), actions: [
+        IconButton(
+          tooltip: 'Комментарии ИИ',
+          icon: const Icon(Icons.auto_awesome),
+          onPressed: _setup,
+        ),
+      ]),
       body: ListenableBuilder(
         listenable: a,
         builder: (context, _) {
@@ -181,13 +268,18 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       color: r == null ? C.text : markColor(r.mark))),
             ),
           ]),
-          if (why != null && why.isNotEmpty) ...[
+          if (r != null && ai[_aiKey(r)] != null) ...[
+            const SizedBox(height: 6),
+            Text(ai[_aiKey(r)]!,
+                style: const TextStyle(fontSize: 14.5, height: 1.4)),
+          ] else if (why != null && why.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(why, style: const TextStyle(fontSize: 14.5, height: 1.35)),
           ] else if (!a.unavailable) ...[
             const SizedBox(height: 4),
             const Text('Оцениваю ход…', style: TextStyle(color: C.sub)),
           ],
+          if (r != null) ..._aiStatus(r),
           if (r != null && r.bestUci != null && r.bestSan != null &&
               normSan(r.bestSan!) != normSan(r.san)) ...[
             const SizedBox(height: 8),
@@ -204,16 +296,57 @@ class _ReviewScreenState extends State<ReviewScreen> {
     );
   }
 
+  List<Widget> _aiStatus(MoveReview r) {
+    final k = _aiKey(r);
+    if (ai.containsKey(k)) return const [];
+    if (!AiSettings.ready) {
+      return [
+        TextButton.icon(
+          onPressed: _setup,
+          icon: const Icon(Icons.auto_awesome, size: 18),
+          label: const Text('Комментарии ИИ'),
+        ),
+      ];
+    }
+    if (aiBusy.contains(k)) {
+      return const [
+        Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: LinearProgressIndicator(minHeight: 2),
+        ),
+      ];
+    }
+    return [
+      if (aiError[k] != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(aiError[k]!,
+              style: const TextStyle(color: C.red, fontSize: 12.5)),
+        ),
+      TextButton.icon(
+        onPressed: () => _ask(r),
+        icon: const Icon(Icons.auto_awesome, size: 18),
+        label: Text(aiError[k] == null ? 'Объяснить ход' : 'Повторить'),
+      ),
+    ];
+  }
+
   Widget _side(bool white) {
     final acc = a.accuracy(white);
     int count(Mark m) => a.reviews.values
         .where((r) => r.ply.isEven == white && r.mark == m)
         .length;
-    final errors = [
-      (count(Mark.inaccuracy), 'неточн.', Mark.inaccuracy),
-      (count(Mark.mistake), 'ошибок', Mark.mistake),
-      (count(Mark.miss), 'упущено', Mark.miss),
-      (count(Mark.blunder), 'зевков', Mark.blunder),
+    const rows = [
+      (Mark.brilliant, 'блестящих'),
+      (Mark.great, 'отличных'),
+      (Mark.best, 'лучших'),
+      (Mark.excellent, 'очень хороших'),
+      (Mark.good, 'хороших'),
+      (Mark.book, 'по теории'),
+      (Mark.inaccuracy, 'неточностей'),
+      (Mark.mistake, 'ошибок'),
+      (Mark.miss, 'упущено'),
+      (Mark.blunder, 'зевков'),
     ];
     return Container(
       padding: const EdgeInsets.all(10),
@@ -226,9 +359,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
         const Text('точность', style: TextStyle(color: C.sub, fontSize: 11.5)),
         const SizedBox(height: 4),
-        for (final (n, word, m) in errors)
-          if (n > 0)
-            Text('$word: $n',
+        for (final (m, word) in rows)
+          if (count(m) > 0)
+            Text('$word: ${count(m)}',
                 style: TextStyle(
                     color: markColor(m),
                     fontSize: 12.5,

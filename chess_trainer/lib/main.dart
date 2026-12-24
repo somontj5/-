@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'data/explain.dart';
 import 'data/lines.dart';
 import 'logic/games.dart';
+import 'logic/gemini.dart';
 import 'logic/progress.dart';
 import 'logic/puzzles.dart';
 import 'ui/analysis_tab.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
   await puzzles.load();
   await games.load();
   await Explain.load();
+  await AiSettings.load();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,

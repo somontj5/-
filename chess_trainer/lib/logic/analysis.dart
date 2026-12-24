@@ -169,7 +169,8 @@ class GameAnalyzer {
   final Map<String, Future<PosEval?>> _pending = {};
 
   Future<bool> start() async {
-    available = debugSearch != null || await _eng.start(hash: 8);
+    available = debugSearch != null ||
+        await _eng.start(hash: 48, threads: UciEngine.analysisThreads);
     return available;
   }
 
@@ -300,7 +301,7 @@ Mark classifyMove({
 
 /// Анализ партии «на ходу»: оценка позиции, классы ходов, лучший ход.
 class LiveAnalysis extends ChangeNotifier {
-  LiveAnalysis({int engineId = 2, this.ms = 600}) : az = GameAnalyzer(engineId);
+  LiveAnalysis({int engineId = 2, this.ms = 900}) : az = GameAnalyzer(engineId);
   final GameAnalyzer az;
 
   /// Время на позицию.
@@ -430,7 +431,12 @@ class LiveAnalysis extends ChangeNotifier {
       for (final r in reviews.values)
         if (r.ply.isEven == white) moveAccuracy(r.loss)
     ];
-    return xs.isEmpty ? null : xs.reduce((a, b) => a + b) / xs.length;
+    if (xs.isEmpty) return null;
+    // Как у крупных сайтов: среднее и среднее гармоническое, чтобы один зевок
+    // не растворялся в десятках простых ходов.
+    final mean = xs.reduce((a, b) => a + b) / xs.length;
+    final harm = xs.length / xs.fold(0.0, (s, x) => s + 1 / math.max(x, 1.0));
+    return (mean + harm) / 2;
   }
 
   /// Ходы с ошибками, от худших.
