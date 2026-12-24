@@ -121,13 +121,6 @@ class PuzzleHome extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'Решили — следующие задачи сложнее, ошиблись — легче. '
-              'Нерешённая задача вернётся через день, потом реже.\n'
-              'База Lichess (CC0), уровень 800–1800.',
-              style: TextStyle(fontSize: 12.5, color: C.sub, height: 1.4),
-            ),
           ],
         );
       },
@@ -202,7 +195,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
     if (pz == null) {
       game = ch.Chess();
       busy = true;
-      message = 'Задачи закончились. Загляните позже: нерешённые вернутся.';
+      message = 'Задачи закончились.';
       setState(() {});
       return;
     }
@@ -216,9 +209,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
     Future.delayed(const Duration(milliseconds: 600), () {
       if (!mounted || g != _gen) return;
       _opp();
-      message =
-          'Ваш ход: найдите лучшее продолжение. '
-          '(${userIsWhite ? 'белые' : 'чёрные'})';
+      message = 'Ход ${userIsWhite ? 'белых' : 'чёрных'}';
       busy = false;
       setState(() {});
     });
@@ -250,7 +241,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
       final g = _gen;
       setState(() {
         errorSq = move.toAlgebraic;
-        message = 'Неверно. Попробуйте другой ход — или возьмите подсказку.';
+        message = 'Неверно';
         messageColor = Colors.red.shade700;
       });
       Future.delayed(const Duration(milliseconds: 900), () {
@@ -269,7 +260,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
       _solved();
       return;
     }
-    message = 'Верно, продолжайте.';
+    message = 'Верно';
     messageColor = Colors.green.shade800;
     busy = true;
     setState(() {});
@@ -297,10 +288,10 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
       hintLevel++;
       if (hintLevel == 1) {
         hint = {want.fromAlgebraic};
-        message = 'Ходить нужно подсвеченной фигурой.';
+        message = 'Ходит подсвеченная фигура';
       } else {
         arrow = [want.fromAlgebraic, want.toAlgebraic];
-        message = 'Ход показан стрелкой — сделайте его.';
+        message = 'Ход по стрелке';
       }
       messageColor = Colors.blue.shade800;
     });
@@ -316,7 +307,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
       targets = {};
       hint = {};
       errorSq = null;
-      message = 'Смотрите решение…';
+      message = 'Решение…';
       messageColor = Colors.blue.shade800;
     });
     final pz = p!;
@@ -336,7 +327,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
     setState(() {
       busy = false;
       done = true;
-      message = 'Это решение. Задача вернётся для повторения.';
+      message = 'Это решение';
     });
   }
 
@@ -352,7 +343,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> with BoardTapper {
     busy = false;
     if (failedNow) {
       // Решена не с первого раза: остаётся в списке на повторение.
-      message = 'Решено! Но не с первой попытки — задача ещё вернётся.';
+      message = 'Решено не с первой попытки';
     } else {
       final before = puzzles.shownRating;
       puzzles.record(p!, ok: true);

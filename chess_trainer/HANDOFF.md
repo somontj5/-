@@ -38,3 +38,7 @@
 ## Команды
 - `cd chess_trainer && flutter analyze && flutter test`
 - Пуш: сначала инструмент setup_github_environment, затем `git push origin main`.
+
+## 1.8.0
+Переделан экран партии (ui/game_layout.dart, ui/play_tab.dart, logic/clock.dart). Убраны пояснительные тексты.
+Анализ против Stockfish 16 depth 16 (64 хода, Stockfish 11 на компьютере): все 5 грубых ошибок найдены, 3–5 ложных; до chess.com не дотягивает.

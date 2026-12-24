@@ -5,255 +5,32 @@ import 'package:flutter/material.dart';
 
 import '../data/lines.dart';
 import '../logic/analysis.dart';
+import '../logic/clock.dart';
 import '../logic/games.dart';
 import '../logic/net.dart';
 import '../main.dart' show games;
-import 'analysis_panel.dart';
 import 'board.dart';
+import 'game_layout.dart';
 import 'review_screen.dart';
 import 'theme.dart';
 
-/// Игра с другом: на одном устройстве или по локальной сети (Wi-Fi / точка доступа).
-class FriendHome extends StatefulWidget {
-  /// Внутри вкладки «Играть» — без своей шапки.
-  final bool embedded;
-  const FriendHome({super.key, this.embedded = false});
-
-  @override
-  State<FriendHome> createState() => _FriendHomeState();
-}
-
-class _FriendHomeState extends State<FriendHome> {
-  final ip = TextEditingController();
-  bool busy = false;
-  String? error;
-
-  @override
-  void dispose() {
-    ip.dispose();
-    super.dispose();
-  }
-
-  Future<void> _join() async {
-    final host = ip.text.trim();
-    if (host.isEmpty) return;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      final link = NetSession.guest(host);
-      try {
-        await link.joinFirst();
-      } catch (e) {
-        await link.close();
-        rethrow;
-      }
-      if (!mounted) {
-        link.close();
-        return;
-      }
-      setState(() => busy = false);
-      await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => FriendGameScreen(
-              link: link, mine: Side.black, started: false)));
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          busy = false;
-          error = 'Не удалось подключиться. Проверьте адрес и что оба устройства в одной сети.';
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: widget.embedded
-          ? null
-          : AppBar(title: const Text('Игра с другом')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
-        children: [
-          _card('На одном устройстве',
-              'Передавайте телефон друг другу. Доску можно разворачивать.'),
-          const SizedBox(height: 8),
-          ChunkyButton(
-            icon: Icons.phone_android,
-            label: 'Играть на одном экране',
-            onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const FriendGameScreen())),
-          ),
-          const SizedBox(height: 22),
-          _card('По локальной сети',
-              'Оба телефона должны быть в одной Wi-Fi сети или один раздаёт точку доступа. Интернет не нужен.'),
-          const SizedBox(height: 8),
-          ChunkyButton(
-            primary: false,
-            icon: Icons.wifi_tethering,
-            label: 'Создать игру (вы — белые)',
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const _HostScreen())),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: ip,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Адрес друга, например 192.168.1.5',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ChunkyButton(
-            primary: false,
-            icon: Icons.login,
-            label: busy ? 'Подключаюсь…' : 'Подключиться (вы — чёрные)',
-            onPressed: busy ? null : _join,
-          ),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(error!, style: const TextStyle(color: C.red, fontSize: 13)),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _card(String t, String s) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration:
-            BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(12)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          const SizedBox(height: 4),
-          Text(s, style: const TextStyle(color: C.sub, height: 1.35, fontSize: 13.5)),
-        ]),
-      );
-}
-
-class _HostScreen extends StatefulWidget {
-  const _HostScreen();
-
-  @override
-  State<_HostScreen> createState() => _HostScreenState();
-}
-
-class _HostScreenState extends State<_HostScreen> {
-  final host = NetSession.host();
-  List<String> addrs = [];
-  String? error;
-  bool handedOver = false;
-  bool guestIn = false;
-  bool analysisOn = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _go();
-  }
-
-  Future<void> _go() async {
-    try {
-      await host.startHost();
-      host.onChange = () {
-        if (mounted) setState(() {});
-      };
-      final a = await NetSession.localAddresses();
-      if (mounted) setState(() => addrs = a);
-      await host.firstConnected;
-      if (mounted) setState(() => guestIn = true);
-    } catch (e) {
-      if (mounted) {
-        setState(() => error =
-            'Не удалось открыть порт ${NetSession.port}. Закройте другие игры и повторите.');
-      }
-    }
-  }
-
-  void _start() {
-    handedOver = true;
-    host.send({'t': 'start', 'an': analysisOn});
-    Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => FriendGameScreen(
-            link: host, mine: Side.white, started: true, analysisOn: analysisOn)));
-  }
-
-  @override
-  void dispose() {
-    if (!handedOver) host.close();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(guestIn ? 'Друг подключился' : 'Ожидание друга')),
-      body: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (!guestIn) ...[
-            const Text('Скажите другу ваш адрес — он введёт его в поле «Адрес друга».',
-                style: TextStyle(fontSize: 15, height: 1.4)),
-            const SizedBox(height: 16),
-            if (addrs.isEmpty && error == null)
-              const Text('Адрес не найден. Подключитесь к Wi-Fi или включите точку доступа.',
-                  style: TextStyle(color: C.sub)),
-            for (final a in addrs)
-              SelectableText(a,
-                  style: const TextStyle(
-                      fontSize: 30, fontWeight: FontWeight.w900, color: C.gold)),
-            const SizedBox(height: 20),
-            if (error != null)
-              Text(error!, style: const TextStyle(color: C.red))
-            else
-              const Row(children: [
-                SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                SizedBox(width: 12),
-                Text('Жду подключения…', style: TextStyle(color: C.sub)),
-              ]),
-          ] else ...[
-            Text(host.connected ? 'Связь есть.' : 'Связь пропала, жду возвращения друга…',
-                style: TextStyle(
-                    fontSize: 15, color: host.connected ? C.green : C.gold)),
-            const SizedBox(height: 14),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Анализ партии для обоих',
-                  style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: const Text(
-                  'Значки ходов (блестящий, ошибка, зевок…) и оценка. Включить можно только сейчас, до начала партии.',
-                  style: TextStyle(fontSize: 12.5)),
-              value: analysisOn,
-              onChanged: (v) => setState(() => analysisOn = v),
-            ),
-            const SizedBox(height: 16),
-            ChunkyButton(
-              icon: Icons.play_arrow,
-              label: 'Начать партию (вы — белые)',
-              onPressed: host.connected ? _start : null,
-            ),
-          ],
-        ]),
-      ),
-    );
-  }
-}
-
-/// Партия. [link] == null — на одном устройстве; иначе по сети, [mine] — ваш цвет.
+/// Партия с другом. [link] == null — на одном устройстве; иначе по сети,
+/// [mine] — ваш цвет. Гость получает настройки партии от хозяина.
 class FriendGameScreen extends StatefulWidget {
   final NetSession? link;
   final Side? mine;
   final bool started;
   final bool analysisOn;
+  final TimeControl time;
+  final bool autoFlip; // на одном устройстве: поворачивать доску к ходящему
   const FriendGameScreen(
       {super.key,
       this.link,
       this.mine,
       this.started = true,
-      this.analysisOn = false});
+      this.analysisOn = false,
+      this.time = TimeControl.none,
+      this.autoFlip = false});
 
   @override
   State<FriendGameScreen> createState() => _FriendGameScreenState();
@@ -263,46 +40,53 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
   @override
   ch.Chess game = ch.Chess();
   final LiveAnalysis analysis = LiveAnalysis();
+  late ChessClock clock = _newClock(widget.time);
   final List<String> sans = [];
-  Set<String> last = {};
-  List<String>? arrow;
   late Side side = widget.mine ?? Side.white;
-  bool turnFlip = false;
   bool offered = false;
+  bool showResult = true;
   String? result;
-  String? note;
+  String detail = '';
   int? viewPly;
+  bool flip = false; // доска повёрнута к чёрным (на одном устройстве)
+  Timer? _flipTimer;
   late bool started = widget.started;
   String gameId = SavedGame.newId();
-
-  void _save() => games.save(_record());
-
-  SavedGame _record() => SavedGame(
-      id: gameId,
-      title: _net
-          ? 'По сети · вы ${side == Side.white ? 'белыми' : 'чёрными'}'
-          : 'С другом на одном экране',
-      result: result ?? '',
-      white: !_net || side == Side.white,
-      sans: List.of(sans));
-
-  void _review() => Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ReviewScreen(
-          sans: List.of(sans), white: !_net || side == Side.white)));
   late final bool isHost = widget.link?.isHost ?? true;
 
   bool get _net => widget.link != null;
   bool get _white => game.turn == ch.Color.WHITE;
-  bool get _myTurn => !_net || (_white == (side == Side.white));
+  bool get _iAmWhite => side == Side.white;
+  bool get _myTurn => !_net || (_white == _iAmWhite);
+  bool get _connected => !_net || widget.link!.connected;
+
+  ChessClock _newClock(TimeControl tc) => ChessClock(tc)..onFlag = _flag;
+
+  SavedGame _record() => SavedGame(
+      id: gameId,
+      title: _net
+          ? 'По сети · вы ${_iAmWhite ? 'белыми' : 'чёрными'}'
+          : 'С другом на одном экране',
+      result: result == null ? '' : '$result $detail'.trim(),
+      white: !_net || _iAmWhite,
+      sans: List.of(sans));
+
+  void _save() {
+    if (sans.isNotEmpty) games.save(_record());
+  }
+
+  void _review() => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) =>
+          ReviewScreen(sans: List.of(sans), white: !_net || _iAmWhite)));
 
   @override
-  bool get canMove => started && result == null && !game.game_over && _myTurn;
+  bool get canMove => started && result == null && _myTurn;
 
   @override
-  bool get canPremove => _net && started && result == null && !game.game_over && !_myTurn;
+  bool get canPremove => _net && started && result == null && !_myTurn;
 
   @override
-  ch.Color get myColor => side == Side.white ? ch.Color.WHITE : ch.Color.BLACK;
+  ch.Color get myColor => _iAmWhite ? ch.Color.WHITE : ch.Color.BLACK;
 
   @override
   bool get viewingHistory => viewPly != null;
@@ -310,56 +94,109 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
   @override
   void initState() {
     super.initState();
+    widget.link?.onChange = _onLink;
     widget.link?.onMessage = _onNet;
-    widget.link?.onChange = () {
-      if (mounted) setState(() {});
-    };
     if (widget.analysisOn) analysis.setOn(true, sans);
   }
 
   @override
   void dispose() {
-    // Итог без хода (сдача, ничья) тоже попадает в историю.
-    if (result != null && sans.isNotEmpty) {
-      final g = _record();
-      WidgetsBinding.instance.addPostFrameCallback((_) => games.save(g));
-    }
+    _flipTimer?.cancel();
     widget.link?.onMessage = null;
+    widget.link?.onChange = null;
     widget.link?.close();
     analysis.shutdown();
     analysis.dispose();
+    clock.dispose();
     super.dispose();
   }
 
-  void _push(ch.Move m) {
-    sans.add(game.move_to_san(m));
-    last = {m.fromAlgebraic, m.toAlgebraic};
-    arrow = null;
-    final uci = '${m.fromAlgebraic}${m.toAlgebraic}${m.promotion ?? ''}';
-    game.make_move(m);
-    analysis.update(sans);
-    _end();
-    _save();
-    _lastUci = uci;
+  /// Пока связи нет, часы стоят.
+  void _onLink() {
+    if (!mounted) return;
+    setState(() {
+      if (!_connected) {
+        clock.run(null);
+      } else if (result == null && sans.isNotEmpty) {
+        clock.run(_white);
+      }
+    });
   }
 
-  String _lastUci = '';
+  void _finish(String title, String why) {
+    result = title;
+    detail = why;
+    showResult = true;
+    offered = false;
+    pre = null;
+    selected = null;
+    targets = {};
+    clock.run(null);
+    _save();
+  }
 
-  void _end() {
+  /// Победа стороны [white] — с вашей точки зрения по сети.
+  void _win(bool white, String why) => _finish(
+      _net
+          ? (white == _iAmWhite ? 'Победа!' : 'Поражение')
+          : 'Победили ${white ? 'белые' : 'чёрные'}',
+      why);
+
+  void _flag(bool white) {
+    // По сети своё время считает только тот, у кого оно идёт.
+    if (!mounted || result != null || (_net && white != _iAmWhite)) return;
+    widget.link?.send({'t': 'flag'});
+    setState(() => _win(!white, 'время вышло'));
+  }
+
+  void _push(ch.Move m, [int? moverMs]) {
+    final white = _white;
+    sans.add(game.move_to_san(m));
+    game.make_move(m);
+    moveFeedback(m);
+    clock.moved(white);
+    if (moverMs != null) clock.sync(white, Duration(milliseconds: moverMs));
+    analysis.update(sans);
     if (game.in_checkmate) {
-      final whiteWon = !_white;
-      result = 'Мат. Победили ${whiteWon ? 'белые' : 'чёрные'}.';
+      _win(white, 'мат');
     } else if (game.game_over) {
-      result = 'Ничья.';
+      _finish('Ничья', game.in_stalemate ? 'пат' : '');
+    } else {
+      _save();
+      _turnBoard();
     }
   }
 
+  /// Поворот — после того, как фигура доехала, а не одновременно с ходом.
+  void _turnBoard() {
+    if (_net || !widget.autoFlip) return;
+    _flipTimer?.cancel();
+    _flipTimer = Timer(const Duration(milliseconds: 550), () {
+      if (mounted) setState(() => flip = !_white);
+    });
+  }
+
   @override
-  void onUserMove(ch.Move move) {
+  void onUserMove(ch.Move move) async {
+    var m = move;
+    if (m.promotion != null) {
+      final ply = sans.length;
+      final chosen = await pickPromotion(context, game, m);
+      if (!mounted) return;
+      if (chosen == null || result != null || sans.length != ply) {
+        setState(() {});
+        return;
+      }
+      m = chosen;
+    }
     viewPly = null;
-    _push(move);
-    widget.link?.send({'t': 'move', 'uci': _lastUci});
-    setState(() {});
+    final white = _white;
+    setState(() => _push(m));
+    widget.link?.send({
+      't': 'move',
+      'uci': '${m.fromAlgebraic}${m.toAlgebraic}${m.promotion?.name ?? ''}',
+      if (clock.tc.timed) 'ms': clock.left(white).inMilliseconds,
+    });
   }
 
   void _onNet(Map<String, dynamic> m) {
@@ -370,7 +207,9 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
         final mv = u.length >= 4 ? moveFromUci(game, u) : null;
         if (mv != null && result == null) {
           setState(() {
-            _push(mv);
+            viewPly = null;
+            offered = false;
+            _push(mv, m['ms'] as int?);
             selected = null;
             targets = {};
           });
@@ -378,254 +217,196 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
           if (mounted) setState(() {});
         }
       case 'start':
-        setState(() => started = true);
+        setState(() {
+          started = true;
+          clock.dispose();
+          clock = _newClock(TimeControl(
+              m['sec'] as int? ?? 0, m['inc'] as int? ?? 0));
+        });
         if (m['an'] == true && !analysis.on) analysis.setOn(true, sans);
       case 'resign':
-        setState(() => result = 'Соперник сдался. Вы победили!');
+        setState(() => _finish('Победа!', 'соперник сдался'));
+      case 'flag':
+        setState(() => _finish('Победа!', 'у соперника вышло время'));
       case 'draw':
+        if (result != null) break;
         if (offered) {
           widget.link?.send({'t': 'drawok'});
-          setState(() => result = 'Ничья по соглашению.');
+          setState(() => _finish('Ничья', 'по соглашению'));
         } else {
           _askDraw();
         }
       case 'drawok':
-        setState(() => result = 'Ничья по соглашению.');
+        setState(() => _finish('Ничья', 'по соглашению'));
+      case 'drawno':
+        setState(() => offered = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Ничья отклонена')));
       case 'new':
-        _restart(swap: true);
+        _restart();
       case 'closed':
         if (result == null) {
-          setState(() {
-            result = 'Друг вышел из партии.';
-          });
+          setState(() => _finish('Друг вышел', ''));
         }
     }
   }
 
   Future<void> _askDraw() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Соперник предлагает ничью'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Отказать')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Принять')),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (ok == true) {
-      widget.link?.send({'t': 'drawok'});
-      setState(() => result = 'Ничья по соглашению.');
-    }
+    final ok = await confirm(context, 'Соперник предлагает ничью. Принять?');
+    if (!mounted || result != null) return;
+    widget.link?.send({'t': ok ? 'drawok' : 'drawno'});
+    if (ok) setState(() => _finish('Ничья', 'по соглашению'));
   }
 
-  void _restart({required bool swap}) {
-    _save();
+  /// Новая партия с теми же настройками; по сети цвета меняются.
+  void _restart() {
+    _flipTimer?.cancel();
     gameId = SavedGame.newId();
     setState(() {
       game = ch.Chess();
       sans.clear();
-      last = {};
-      arrow = null;
       result = null;
-      note = null;
       offered = false;
       selected = null;
       targets = {};
       pre = null;
       viewPly = null;
-      if (_net && swap) side = side == Side.white ? Side.black : Side.white;
+      flip = false;
+      clock.reset();
+      if (_net) side = _iAmWhite ? Side.black : Side.white;
     });
     analysis.update(sans);
   }
 
+  void _again() {
+    widget.link?.send({'t': 'new'});
+    _restart();
+  }
+
   Future<void> _resign() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(_net ? 'Сдаться?' : 'Завершить партию?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Нет')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Да')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    if (_net) {
-      widget.link?.send({'t': 'resign'});
-      setState(() => result = 'Вы сдались.');
-    } else {
-      Navigator.of(context).pop();
+    if (!await confirm(context, 'Сдаться?') || !mounted || result != null) {
+      return;
     }
+    widget.link?.send({'t': 'resign'});
+    // На одном экране сдаётся тот, чей ход.
+    setState(() => _win(_net ? !_iAmWhite : !_white, 'соперник сдался'));
   }
 
-  void _showBest() {
-    final u = analysis.bestUci;
-    if (u == null || u.length < 4) return;
-    setState(() => arrow = [u.substring(0, 2), u.substring(2, 4)]);
+  Future<void> _exit() async {
+    if (result == null && sans.isNotEmpty) {
+      if (!await confirm(context, 'Выйти из партии?') || !mounted) return;
+    }
+    Navigator.of(context).pop();
   }
 
-  bool get _flipped {
-    if (_net) return side == Side.black;
-    return turnFlip && !_white;
-  }
+  void _view(int? v) => setState(() {
+        viewPly = v;
+        selected = null;
+        targets = {};
+        showResult = false;
+      });
 
   int get shownPly => viewPly ?? sans.length;
-  ch.Chess get shown => viewPly == null ? game : gameAt(sans, viewPly!);
+
+  Widget _bar(bool white) => PlayerBar(
+        name: _net
+            ? (white == _iAmWhite ? 'Вы' : 'Друг')
+            : (white ? 'Белые' : 'Чёрные'),
+        white: white,
+        game: game,
+        clock: clock,
+        active: result == null && started && _white == white,
+      );
 
   @override
   Widget build(BuildContext context) {
-    final String status = result ??
-        (!started
-            ? 'Ждём, когда хозяин начнёт партию…'
-            : _net
-            ? (_myTurn ? 'Ваш ход.' : 'Ход соперника… (можно выбрать ход заранее)')
-            : 'Ход ${_white ? 'белых' : 'чёрных'}.');
+    final shown = viewPly == null ? game : gameAt(sans, viewPly!);
+    final flipped = _net ? !_iAmWhite : flip;
+    final cur = viewPly ?? sans.length;
+    final over = result != null;
+    final waiting = !started
+        ? 'Ждём начала партии…'
+        : (!_connected && !over)
+            ? 'Переподключаюсь…'
+            : null;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_net
-            ? 'Сеть · вы ${side == Side.white ? 'белыми' : 'чёрными'}'
-            : 'Игра на одном экране'),
-      ),
-      body: GameBody(
-        children: [
-          if (_net && !widget.link!.connected && result == null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                  color: C.gold.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(10)),
-              child: const Row(children: [
-                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                SizedBox(width: 10),
-                Expanded(
-                    child: Text('Связь потеряна. Переподключаюсь, партия сохранена…',
-                        style: TextStyle(fontSize: 13))),
-              ]),
-            ),
-          // Доска слушает анализ: значок появляется сразу, без нажатий.
-          ListenableBuilder(
-            listenable: analysis,
-            builder: (context, _) => BoardView(
-            game: shown,
-            flipped: _flipped,
-            selected: viewPly == null ? selected : null,
-            targets: viewPly == null ? targets : const {},
-            lastMove: lastMoveAt(sans, shownPly),
-            arrow: viewPly == null ? arrow : null,
-            premove: viewPly == null && pre != null ? {...pre!} : const {},
-            badges: analysis.badgesAt(shownPly, lastMoveAt(sans, shownPly)),
-            onTap: handleTap,
-          ),
-          ),
-          const SizedBox(height: 8),
-          HistoryBar(
-              total: sans.length,
-              viewPly: viewPly,
-              onView: (v) => setState(() {
-                    viewPly = v;
-                    selected = null;
-                    targets = {};
-                  })),
-          const SizedBox(height: 8),
-          MessagePanel(
-              text: status,
-              color: result != null ? C.blue : (_myTurn ? C.green : C.sub)),
-          if (note != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(note!, style: const TextStyle(color: C.sub, fontSize: 12)),
-            ),
-          if (!_net)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              title: const Text('Поворачивать доску к чёрным', style: TextStyle(fontSize: 14)),
-              value: turnFlip,
-              onChanged: (v) => setState(() => turnFlip = v),
-            ),
-          if (sans.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-                sans.asMap().entries.map((e) =>
-                    e.key.isEven ? '${e.key ~/ 2 + 1}.${e.value}' : e.value).join(' '),
-                style: const TextStyle(color: C.sub, fontSize: 13, height: 1.4)),
-          ],
-          const SizedBox(height: 12),
-          ListenableBuilder(
-            listenable: analysis,
-            builder: (context, _) => AnalysisPanel(
-              a: analysis,
-              game: game,
-              sans: sans,
-              showBest: _myTurn && result == null,
-              viewPly: viewPly,
-              canToggle: !_net || (isHost && sans.isEmpty && !started),
-              lockedNote: _net
-                  ? (analysis.on
-                      ? 'Анализ включил хозяин перед партией.'
-                      : 'Анализ в сетевой партии включает хозяин до её начала.')
-                  : null,
-              onBest: _showBest,
-              onToggle: (v) async {
-                await analysis.setOn(v, sans);
-                if (mounted) setState(() {});
-              },
-            ),
-          ),
-          if (sans.length >= 2 &&
-              (!_net || result != null || game.game_over)) ...[
-            const SizedBox(height: 12),
-            ChunkyButton(
-              primary: false,
-              icon: Icons.analytics_outlined,
-              label: 'Разбор партии',
-              onPressed: _review,
-            ),
-          ],
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: ChunkyButton(
-                primary: false,
-                icon: Icons.flag_outlined,
-                label: _net ? 'Сдаться' : 'Выйти',
-                onPressed: result != null && !_net
-                    ? () => Navigator.of(context).pop()
-                    : (result == null ? _resign : () => Navigator.of(context).pop()),
+      body: ListenableBuilder(
+        listenable: analysis,
+        builder: (context, _) {
+          final eval = analysis.evals[shownPly] ?? analysis.whiteCp;
+          final last = lastMoveAt(sans, shownPly);
+          return GameLayout(
+            sans: sans,
+            banner: waiting == null
+                ? null
+                : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2)),
+                    const SizedBox(width: 10),
+                    Text(waiting,
+                        style: const TextStyle(
+                            color: C.gold, fontWeight: FontWeight.w700)),
+                  ]),
+            top: _bar(flipped),
+            bottom: _bar(!flipped),
+            evalShare: analysis.on
+                ? (eval == null ? 0.5 : winPct(eval) / 100)
+                : null,
+            board: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 350),
+              child: BoardView(
+                key: ValueKey(flipped),
+                game: shown,
+                draggable: true,
+                flipped: flipped,
+                selected: viewPly == null ? selected : null,
+                targets: viewPly == null ? targets : const {},
+                lastMove: last,
+                premove: viewPly == null && pre != null ? {...pre!} : const {},
+                badges: analysis.badgesAt(shownPly, last),
+                onTap: handleTap,
               ),
             ),
-            if (_net && result == null) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: ChunkyButton(
-                  primary: false,
-                  icon: Icons.handshake_outlined,
-                  label: offered ? 'Предложено' : 'Ничья',
-                  onPressed: offered
-                      ? null
-                      : () {
-                          widget.link?.send({'t': 'draw'});
-                          setState(() => offered = true);
-                        },
-                ),
-              ),
+            overlay: over && showResult
+                ? ResultCard(
+                    title: result!,
+                    subtitle: detail,
+                    onClose: () => setState(() => showResult = false),
+                    onReview: sans.length >= 2 ? _review : null,
+                    onAgain: _connected ? _again : null,
+                  )
+                : null,
+            actions: [
+              GameAction(Icons.arrow_back, 'Выйти', _exit),
+              if (over)
+                GameAction(Icons.emoji_events_outlined, 'Итог',
+                    () => setState(() => showResult = true))
+              else
+                GameAction(Icons.flag_outlined, 'Сдаться',
+                    sans.isEmpty ? null : _resign),
+              if (_net && !over)
+                GameAction(
+                    Icons.handshake_outlined,
+                    'Ничья',
+                    offered || !started
+                        ? null
+                        : () {
+                            widget.link?.send({'t': 'draw'});
+                            setState(() => offered = true);
+                          }),
+              GameAction(Icons.chevron_left, 'Назад',
+                  cur > 0 ? () => _view(cur - 1) : null),
+              GameAction(
+                  Icons.chevron_right,
+                  'Вперёд',
+                  cur < sans.length
+                      ? () => _view(cur + 1 >= sans.length ? null : cur + 1)
+                      : null),
             ],
-            const SizedBox(width: 10),
-            Expanded(
-              child: ChunkyButton(
-                icon: Icons.refresh,
-                label: 'Новая',
-                onPressed: () {
-                  widget.link?.send({'t': 'new'});
-                  _restart(swap: true);
-                },
-              ),
-            ),
-          ]),
-        ],
+          );
+        },
       ),
     );
   }

@@ -30,17 +30,11 @@ String pathTitle(OpeningLine l, int i) =>
 
 /// Пояснение к пути: с какого хода отличие и где снова как в главном.
 String pathExplain(OpeningLine l, LinePath p) {
-  if (p.isMain) return 'Основная линия: все ответы соперника как в главном пути.';
+  if (p.isMain) return '';
   final d = p.diverge;
   final own = d < p.moves.length ? plyLabel(d, p.moves[d]) : '';
   final main = d < l.moves.length ? plyLabel(d, l.moves[d]) : '';
-  var t = 'Отличие с хода $own (в главном пути: $main).';
-  if (p.rejoin != null && p.rejoin! < p.moves.length) {
-    t += ' С хода ${plyLabel(p.rejoin!, p.moves[p.rejoin!])} дальше всё как в главном пути.';
-  } else {
-    t += ' Дальше путь идёт своим ходом.';
-  }
-  return t;
+  return '$own вместо $main';
 }
 
 class _LineScreenState extends State<LineScreen> {
@@ -161,10 +155,7 @@ class _LineScreenState extends State<LineScreen> {
   List<Widget> _explainTab() => [
         if (infos.length > 1) _paths(),
         if (_step > 0)
-          ExplainCard(moves: mv, ply: _step - 1, mine: l.isUserPly(_step - 1))
-        else
-          const MessagePanel(
-              text: 'Листайте ходы стрелками: у каждого есть объяснение.'),
+          ExplainCard(moves: mv, ply: _step - 1, mine: l.isUserPly(_step - 1)),
       ];
 
   List<Widget> _movesTab() => [
@@ -233,8 +224,7 @@ class _LineScreenState extends State<LineScreen> {
             Text(
               progress.isLearned(l.id)
                   ? 'Выучено. ${progress.isDue(l.id) ? 'Пора повторить!' : 'Повтор через ${progress.daysLeft(l.id)} дн.'}'
-                  : 'Звёзды: ${progress.starsOf(l.id)} из ${progress.totalStars(l.id)}. '
-                      'Каждый путь — 3 чистых прохода подряд.',
+                  : 'Звёзды: ${progress.starsOf(l.id)} из ${progress.totalStars(l.id)}',
               textAlign: TextAlign.center,
               style:
                   const TextStyle(color: C.sub, fontWeight: FontWeight.w700),
@@ -304,9 +294,12 @@ class PathBanner extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title,
                 style: TextStyle(fontWeight: FontWeight.w900, color: c, fontSize: 14)),
-            const SizedBox(height: 2),
-            Text(text,
-                style: const TextStyle(fontSize: 13, height: 1.3, color: C.text)),
+            if (text.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(text,
+                  style: const TextStyle(
+                      fontSize: 13, height: 1.3, color: C.text)),
+            ],
           ]),
         ),
       ]),
@@ -383,7 +376,7 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
     mistakes = 0;
     hints = 0;
     message =
-        'Играйте ${line.side == Side.white ? 'белыми' : 'чёрными'} по памяти.';
+        'Ваш ход: ${line.side == Side.white ? 'белые' : 'чёрные'}';
     messageColor = Colors.black87;
     if (mounted) setState(() {});
     _autoPlay();
@@ -468,8 +461,7 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
     hints++;
     setState(() {
       arrow = [right.fromAlgebraic, right.toAlgebraic];
-      message = 'Подсказка показывает один ход. Сделайте его и продолжайте сами. '
-          'Проход с подсказкой не засчитывается.';
+      message = 'Подсказка: проход не засчитается';
       messageColor = Colors.blue.shade800;
     });
   }
@@ -496,13 +488,11 @@ class _TrainScreenState extends State<TrainScreen> with BoardTapper {
         }
         messageColor = Colors.green.shade800;
       case PassResult.withMistakes:
-        message = 'Линия дойдена, но были ошибки ($mistakes). Проход не чистый — '
-            'пройдём ещё раз.';
+        message = 'Ошибок: $mistakes. Ещё раз';
         messageColor = Colors.orange.shade800;
         _again();
       case PassResult.hinted:
-        message = 'Линия дойдена с подсказками. Проход не засчитан — '
-            'пройдём ещё раз, пока не получится чисто.';
+        message = 'С подсказкой не засчитано. Ещё раз';
         messageColor = Colors.orange.shade800;
         _again();
     }

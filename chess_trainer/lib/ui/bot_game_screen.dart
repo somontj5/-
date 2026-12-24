@@ -3,107 +3,27 @@ import 'package:flutter/material.dart';
 
 import '../data/lines.dart';
 import '../logic/analysis.dart';
+import '../logic/clock.dart';
 import '../logic/engine.dart';
 import '../logic/games.dart';
 import '../logic/uci.dart';
 import '../main.dart' show games, progress;
-import 'analysis_panel.dart';
 import 'board.dart';
+import 'game_layout.dart';
 import 'review_screen.dart';
-import 'theme.dart';
 
-class BotSetup extends StatefulWidget {
-  const BotSetup({super.key});
-
-  @override
-  State<BotSetup> createState() => _BotSetupState();
-}
-
-class _BotSetupState extends State<BotSetup> {
-  int elo = 1700;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: progress,
-      builder: (context, _) {
-        final traps = progress.learnedOf(LineKind.trap);
-        final opens = progress.learnedOf(LineKind.opening);
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                  color: C.surface, borderRadius: BorderRadius.circular(12)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text(
-                  'Бот ведёт партию в дебют или ловушку, которую вы учите. '
-                  'Чем больше выучено — тем разнообразнее его ходы. '
-                  'Свернули с книжных ходов — бот играет сам.',
-                  style: TextStyle(color: C.sub, height: 1.35, fontSize: 14),
-                ),
-                const SizedBox(height: 14),
-                Row(children: [
-                  Expanded(child: _num('$traps', 'ловушек', C.gold)),
-                  Expanded(child: _num('$opens', 'дебютов', C.green)),
-                  Expanded(child: _num('${progress.learnedCount}', 'всего', C.blue)),
-                ]),
-              ]),
-            ),
-            const SizedBox(height: 14),
-            const Text('Сила бота после книги',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-            const SizedBox(height: 6),
-            Wrap(spacing: 8, children: [
-              for (final e in const [1600, 1700, 1800])
-                ChoiceChip(
-                  label: Text('$e Эло'),
-                  selected: elo == e,
-                  onSelected: (_) => setState(() => elo = e),
-                ),
-            ]),
-            const SizedBox(height: 4),
-            const Text(
-                'Приблизительно: Stockfish с ограничением силы. На слабом телефоне думает дольше.',
-                style: TextStyle(color: C.sub, fontSize: 12)),
-            const SizedBox(height: 14),
-            ChunkyButton(
-              icon: Icons.circle_outlined,
-              label: 'Играть белыми',
-              onPressed: () => _start(Side.white),
-            ),
-            const SizedBox(height: 6),
-            ChunkyButton(
-              primary: false,
-              icon: Icons.circle,
-              label: 'Играть чёрными',
-              onPressed: () => _start(Side.black),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _num(String n, String l, Color c) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(n,
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: c, height: 1)),
-          const SizedBox(height: 2),
-          Text(l, style: const TextStyle(fontSize: 11.5, color: C.sub)),
-        ],
-      );
-
-  void _start(Side s) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => BotGameScreen(side: s, elo: elo)));
-}
-
+/// Партия с ботом. Анализ включается только до начала партии.
 class BotGameScreen extends StatefulWidget {
   final Side side;
   final int elo;
-  const BotGameScreen({super.key, required this.side, this.elo = 1700});
+  final TimeControl time;
+  final bool analysisOn;
+  const BotGameScreen(
+      {super.key,
+      required this.side,
+      this.elo = 1700,
+      this.time = TimeControl.none,
+      this.analysisOn = false});
 
   @override
   State<BotGameScreen> createState() => _BotGameScreenState();
@@ -113,43 +33,43 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
   @override
   ch.Chess game = ch.Chess();
   late final BotBrain bot = BotBrain(progress, widget.side);
+  late final ChessClock clock = ChessClock(widget.time)..onFlag = _flag;
   final UciEngine engine = UciEngine(1);
   final LiveAnalysis analysis = LiveAnalysis();
   final List<String> history = [];
   final List<String> sans = [];
-  Set<String> last = {};
-  List<String>? arrow;
   bool thinking = false;
-  bool engineOk = false;
   bool _gone = false;
-  String status = 'Ваш ход.';
+  bool showResult = true;
+  String? result;
+  String detail = '';
   int? viewPly;
-  OpeningLine? reached;
   final String gameId = SavedGame.newId();
 
-  void _save() => games.save(SavedGame(
-      id: gameId,
-      title: 'Бот ${widget.elo} · вы ${widget.side == Side.white ? 'белыми' : 'чёрными'}',
-      result: game.game_over ? status : '',
-      white: widget.side == Side.white,
-      sans: sans));
+  bool get _userWhite => widget.side == Side.white;
+  bool get _userTurn => (game.turn == ch.Color.WHITE) == _userWhite;
+
+  void _save() {
+    if (sans.isEmpty) return;
+    games.save(SavedGame(
+        id: gameId,
+        title: 'Бот ${widget.elo} · вы ${_userWhite ? 'белыми' : 'чёрными'}',
+        result: result ?? '',
+        white: _userWhite,
+        sans: List.of(sans)));
+  }
 
   void _review() => Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) =>
-          ReviewScreen(sans: List.of(sans), white: widget.side == Side.white)));
-
-  bool get _userTurn =>
-      (game.turn == ch.Color.WHITE) == (widget.side == Side.white);
+      builder: (_) => ReviewScreen(sans: List.of(sans), white: _userWhite)));
 
   @override
-  bool get canMove => !thinking && !game.game_over && _userTurn;
+  bool get canMove => !thinking && result == null && _userTurn;
 
   @override
-  bool get canPremove => thinking && !game.game_over;
+  bool get canPremove => thinking && result == null;
 
   @override
-  ch.Color get myColor =>
-      widget.side == Side.white ? ch.Color.WHITE : ch.Color.BLACK;
+  ch.Color get myColor => _userWhite ? ch.Color.WHITE : ch.Color.BLACK;
 
   @override
   bool get viewingHistory => viewPly != null;
@@ -161,9 +81,21 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
   }
 
   Future<void> _boot() async {
-    engineOk = await engine.start(elo: widget.elo, hash: 16);
-    if (!_userTurn && !_gone) _botMove();
-    if (mounted) setState(() {});
+    if (widget.analysisOn) _startAnalysis();
+    await engine.start(elo: widget.elo, hash: 16);
+    if (!mounted || _gone) return;
+    if (!_userTurn) {
+      _botMove();
+    }
+    setState(() {});
+  }
+
+  Future<void> _startAnalysis() async {
+    await analysis.setOn(true, sans);
+    if (mounted && analysis.unavailable) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Анализ недоступен на этом устройстве')));
+    }
   }
 
   @override
@@ -172,186 +104,197 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
     engine.stop();
     analysis.shutdown();
     analysis.dispose();
+    clock.dispose();
     super.dispose();
   }
 
+  void _finish(String title, String why) {
+    result = title;
+    detail = why;
+    showResult = true;
+    pre = null;
+    selected = null;
+    targets = {};
+    clock.run(null);
+    _save();
+  }
+
+  void _flag(bool white) {
+    if (!mounted || result != null) return;
+    setState(() => _finish(
+        white == _userWhite ? 'Поражение' : 'Победа!', 'время вышло'));
+  }
+
   void _push(ch.Move m) {
+    final white = game.turn == ch.Color.WHITE;
     final san = game.move_to_san(m);
     sans.add(san);
     history.add(normSan(san));
-    last = {m.fromAlgebraic, m.toAlgebraic};
-    arrow = null;
     game.make_move(m);
+    moveFeedback(m);
+    clock.moved(white);
     analysis.update(sans);
+    if (game.in_checkmate) {
+      _finish(white == _userWhite ? 'Победа!' : 'Поражение', 'мат');
+    } else if (game.game_over) {
+      _finish('Ничья', game.in_stalemate ? 'пат' : '');
+    } else {
+      _checkLine();
+      _save();
+    }
   }
 
   @override
-  void onUserMove(ch.Move move) {
+  void onUserMove(ch.Move move) async {
+    var m = move;
+    if (m.promotion != null) {
+      final ply = sans.length;
+      final chosen = await pickPromotion(context, game, m);
+      if (!mounted) return;
+      if (chosen == null || result != null || sans.length != ply) {
+        setState(() {});
+        return;
+      }
+      m = chosen;
+    }
     viewPly = null;
-    _push(move);
-    _check();
-    setState(() {});
-    if (!game.game_over) _botMove();
+    setState(() => _push(m));
+    if (result == null) _botMove();
   }
 
   Future<void> _botMove() async {
-    setState(() {
-      thinking = true;
-      status = 'Бот думает…';
-    });
+    setState(() => thinking = true);
     final started = DateTime.now();
-    final c = await bot.chooseSmart(game, history, engineOk ? engine : null);
+    final c =
+        await bot.chooseSmart(game, history, engine.ready ? engine : null);
     final spent = DateTime.now().difference(started).inMilliseconds;
     if (spent < 500) await Future.delayed(Duration(milliseconds: 500 - spent));
-    if (!mounted || _gone) return;
-    _push(c.move);
-    thinking = false;
-    selected = null;
-    targets = {};
-    _check();
-    if (mounted) setState(() {});
-    if (!game.game_over) runPremove();
+    if (!mounted || _gone || result != null) return;
+    setState(() {
+      _push(c.move);
+      thinking = false;
+      selected = null;
+      targets = {};
+    });
+    if (result == null) runPremove();
     if (mounted) setState(() {});
   }
 
-  /// Определяет, закончилась ли какая-то известная линия.
-  void _check() {
-    if (game.in_checkmate) {
-      final userMated = _userTurn;
-      status = userMated ? 'Мат. Бот победил.' : 'Мат! Вы победили.';
-    } else if (game.game_over) {
-      status = 'Ничья.';
-    } else {
-      status = 'Ваш ход.';
-    }
+  /// Сообщает, что выученная линия разыграна до конца.
+  void _checkLine() {
     for (final l in allLines) {
       if (l.side != widget.side || !progress.isUnlocked(l)) continue;
       for (final path in l.paths) {
         if (path.length == history.length &&
             List.generate(path.length, (i) => normSan(path[i])).join(' ') ==
                 history.join(' ')) {
-          reached = l;
-          status =
-              '${l.isTrap ? 'Ловушка' : 'Дебют'} «${l.title}» разыграна до конца! $status';
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+              content: Text(
+                  '${l.isTrap ? 'Ловушка' : 'Дебют'} «${l.title}» разыгран${l.isTrap ? 'а' : ''}!')));
+          return;
         }
       }
     }
-    _save();
   }
 
-  void _showBest() {
-    final u = analysis.bestUci;
-    if (u == null || u.length < 4) return;
-    setState(() => arrow = [u.substring(0, 2), u.substring(2, 4)]);
+  Future<void> _resign() async {
+    if (!await confirm(context, 'Сдаться?') || !mounted || result != null) {
+      return;
+    }
+    setState(() => _finish('Поражение', 'вы сдались'));
   }
+
+  Future<void> _exit() async {
+    if (result == null && sans.isNotEmpty) {
+      if (!await confirm(context, 'Выйти из партии?') || !mounted) return;
+    }
+    Navigator.of(context).pop();
+  }
+
+  void _again() => Navigator.of(context).pushReplacement(MaterialPageRoute(
+      builder: (_) => BotGameScreen(
+          side: widget.side,
+          elo: widget.elo,
+          time: widget.time,
+          analysisOn: widget.analysisOn)));
+
+  void _view(int? v) => setState(() {
+        viewPly = v;
+        selected = null;
+        targets = {};
+        showResult = false;
+      });
 
   int get shownPly => viewPly ?? sans.length;
-  ch.Chess get shown => viewPly == null ? game : gameAt(sans, viewPly!);
+
+  Widget _bar(bool white) {
+    final isBot = white != _userWhite;
+    return PlayerBar(
+      name: isBot ? 'Бот ${widget.elo}' : 'Вы',
+      white: white,
+      game: game,
+      clock: clock,
+      active: result == null && (game.turn == ch.Color.WHITE) == white,
+      thinking: isBot && thinking && result == null,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final mine = widget.side == Side.white ? 'белыми' : 'чёрными';
+    final shown = viewPly == null ? game : gameAt(sans, viewPly!);
+    final cur = viewPly ?? sans.length;
+    final over = result != null;
     return Scaffold(
-      appBar: AppBar(title: Text('Партия $mine · ${widget.elo}')),
-      body: GameBody(
-        children: [
-          // Доска слушает анализ: значок появляется сразу, без нажатий.
-          ListenableBuilder(
-            listenable: analysis,
-            builder: (context, _) => BoardView(
-            game: shown,
-            flipped: widget.side == Side.black,
-            selected: viewPly == null ? selected : null,
-            targets: viewPly == null ? targets : const {},
-            lastMove: lastMoveAt(sans, shownPly),
-            arrow: viewPly == null ? arrow : null,
-            premove: viewPly == null && pre != null ? {...pre!} : const {},
-            badges: analysis.badgesAt(shownPly, lastMoveAt(sans, shownPly)),
-            onTap: handleTap,
-          ),
-          ),
-          const SizedBox(height: 8),
-          HistoryBar(
-              total: sans.length,
-              viewPly: viewPly,
-              onView: (v) => setState(() {
-                    viewPly = v;
-                    selected = null;
-                    targets = {};
-                  })),
-          const SizedBox(height: 10),
-          MessagePanel(
-              text: status,
-              color: reached != null
-                  ? C.gold
-                  : game.game_over
-                      ? C.blue
-                      : thinking
-                          ? C.sub
-                          : C.green),
-          if (!engineOk && !thinking)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text(
-                  'Движок не запустился — после книги играет простой бот.',
-                  style: TextStyle(color: C.sub, fontSize: 12)),
+      body: ListenableBuilder(
+        listenable: analysis,
+        builder: (context, _) {
+          final eval = analysis.evals[shownPly] ?? analysis.whiteCp;
+          return GameLayout(
+            sans: sans,
+            top: _bar(!_userWhite),
+            bottom: _bar(_userWhite),
+            evalShare: analysis.on
+                ? (eval == null ? 0.5 : winPct(eval) / 100)
+                : null,
+            board: BoardView(
+              game: shown,
+              draggable: true,
+              flipped: !_userWhite,
+              selected: viewPly == null ? selected : null,
+              targets: viewPly == null ? targets : const {},
+              lastMove: lastMoveAt(sans, shownPly),
+              premove: viewPly == null && pre != null ? {...pre!} : const {},
+              // Свой значок не пропадает после ответа бота.
+              badges: analysis.badgesAt(shownPly, lastMoveAt(sans, shownPly)),
+              onTap: handleTap,
             ),
-          if (sans.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-                sans.asMap().entries.map((e) =>
-                    e.key.isEven ? '${e.key ~/ 2 + 1}.${e.value}' : e.value).join(' '),
-                style: const TextStyle(color: C.sub, fontSize: 13, height: 1.4)),
-          ],
-          const SizedBox(height: 12),
-          ListenableBuilder(
-            listenable: analysis,
-            builder: (context, _) => AnalysisPanel(
-              a: analysis,
-              game: game,
-              sans: sans,
-              showBest: _userTurn && !game.game_over,
-              viewPly: viewPly,
-              onBest: _showBest,
-              onToggle: (v) async {
-                await analysis.setOn(v, sans);
-                if (mounted) setState(() {});
-              },
-            ),
-          ),
-          if (sans.length >= 2) ...[
-            const SizedBox(height: 12),
-            ChunkyButton(
-              primary: false,
-              icon: Icons.analytics_outlined,
-              label: 'Разбор партии',
-              onPressed: thinking ? null : _review,
-            ),
-          ],
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: ChunkyButton(
-                primary: false,
-                icon: Icons.flag_outlined,
-                label: 'Сдаться',
-                onPressed: game.game_over ? null : () => Navigator.of(context).pop(),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: ChunkyButton(
-                icon: Icons.refresh,
-                label: 'Новая',
-                onPressed: thinking
-                    ? null
-                    : () => Navigator.of(context).pushReplacement(MaterialPageRoute(
-                        builder: (_) =>
-                            BotGameScreen(side: widget.side, elo: widget.elo))),
-              ),
-            ),
-          ]),
-        ],
+            overlay: over && showResult
+                ? ResultCard(
+                    title: result!,
+                    subtitle: detail,
+                    onClose: () => setState(() => showResult = false),
+                    onReview: sans.length >= 2 ? _review : null,
+                    onAgain: _again,
+                  )
+                : null,
+            actions: [
+              GameAction(Icons.arrow_back, 'Выйти', _exit),
+              over
+                  ? GameAction(Icons.emoji_events_outlined, 'Итог',
+                      () => setState(() => showResult = true))
+                  : GameAction(Icons.flag_outlined, 'Сдаться',
+                      sans.isEmpty ? null : _resign),
+              GameAction(Icons.chevron_left, 'Назад',
+                  cur > 0 ? () => _view(cur - 1) : null),
+              GameAction(
+                  Icons.chevron_right,
+                  'Вперёд',
+                  cur < sans.length
+                      ? () => _view(cur + 1 >= sans.length ? null : cur + 1)
+                      : null),
+            ],
+          );
+        },
       ),
     );
   }

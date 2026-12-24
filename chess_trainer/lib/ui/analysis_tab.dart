@@ -63,9 +63,7 @@ class _AnalysisTabState extends State<AnalysisTab> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           if (games.games.isEmpty)
-            const Text(
-                'Пока пусто. Партии с ботом и с другом сохраняются сюда сами.',
-                style: TextStyle(color: C.sub, height: 1.35))
+            const Text('Пока пусто', style: TextStyle(color: C.sub))
           else
             Material(
               color: C.surface,
@@ -81,9 +79,6 @@ class _AnalysisTabState extends State<AnalysisTab> {
           const SizedBox(height: 22),
           const Text('Разобрать партию с другого сайта',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          const Text('Вставьте PGN или просто ходы: 1.e4 e5 2.Nf3 …',
-              style: TextStyle(color: C.sub, fontSize: 13)),
           const SizedBox(height: 8),
           TextField(
             controller: pgn,
@@ -92,7 +87,7 @@ class _AnalysisTabState extends State<AnalysisTab> {
             autocorrect: false,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
-              hintText: 'PGN',
+              hintText: '1.e4 e5 2.Nf3 …',
               errorText: error,
               errorMaxLines: 3,
               suffixIcon: IconButton(

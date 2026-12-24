@@ -1,0 +1,382 @@
+import 'package:flutter/material.dart';
+
+import '../data/lines.dart';
+import '../logic/clock.dart';
+import '../logic/net.dart';
+import 'bot_game_screen.dart';
+import 'friend_screen.dart';
+import 'theme.dart';
+
+enum PlayMode { bot, local, network }
+
+/// Вкладка «Играть»: режим, время и анализ выбираются до начала партии.
+class PlayTab extends StatefulWidget {
+  const PlayTab({super.key});
+
+  @override
+  State<PlayTab> createState() => _PlayTabState();
+}
+
+class _PlayTabState extends State<PlayTab> {
+  // Выбор сохраняется при переключении вкладок.
+  static PlayMode mode = PlayMode.bot;
+  static TimeControl time = TimeControl.all[4];
+  static bool analysis = false;
+  static int elo = 1700;
+  static Side side = Side.white;
+  static bool autoFlip = false;
+
+  final ip = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    ip.dispose();
+    super.dispose();
+  }
+
+  void _push(Widget w) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+
+  Future<void> _join() async {
+    final host = ip.text.trim();
+    if (host.isEmpty) {
+      setState(() => error = 'Введите адрес друга');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final link = NetSession.guest(host);
+      try {
+        await link.joinFirst();
+      } catch (e) {
+        await link.close();
+        rethrow;
+      }
+      if (!mounted) {
+        link.close();
+        return;
+      }
+      setState(() => busy = false);
+      _push(FriendGameScreen(link: link, mine: Side.black, started: false));
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          error = 'Не удалось подключиться. Нужна одна Wi-Fi сеть.';
+        });
+      }
+    }
+  }
+
+  Widget _head(String t) => Padding(
+    padding: const EdgeInsets.only(top: 20, bottom: 8),
+    child: Text(
+      t,
+      style: const TextStyle(
+        fontSize: 12,
+        letterSpacing: 1.2,
+        fontWeight: FontWeight.w800,
+        color: C.sub,
+      ),
+    ),
+  );
+
+  Widget _choice({
+    required bool selected,
+    required VoidCallback onTap,
+    required Widget child,
+    double height = 48,
+  }) => Semantics(
+    selected: selected,
+    button: true,
+    child: GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        height: height,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? C.green.withValues(alpha: 0.2) : C.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? C.green : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: child,
+      ),
+    ),
+  );
+
+  Widget _row(List<Widget> items) => Row(
+    children: [
+      for (final (i, w) in items.indexed) ...[
+        if (i > 0) const SizedBox(width: 8),
+        Expanded(child: w),
+      ],
+    ],
+  );
+
+  Widget _modeCard(PlayMode m, IconData icon, String label) => _choice(
+    selected: mode == m,
+    height: 76,
+    onTap: () => setState(() {
+      mode = m;
+      error = null;
+    }),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(icon, size: 28, color: mode == m ? C.green : C.sub),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+        ),
+      ],
+    ),
+  );
+
+  Widget _text(String s) => Text(
+    s,
+    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+  );
+
+  Widget _switch(
+    IconData icon,
+    String label,
+    bool v,
+    ValueChanged<bool> f,
+  ) => Material(
+    color: C.surface,
+    borderRadius: BorderRadius.circular(12),
+    child: SwitchListTile(
+      secondary: Icon(icon, color: v ? C.green : C.sub),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+      value: v,
+      onChanged: f,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+      children: [
+        _row([
+          _modeCard(PlayMode.bot, Icons.smart_toy_outlined, 'С ботом'),
+          _modeCard(PlayMode.local, Icons.people_alt_outlined, 'Вдвоём'),
+          _modeCard(PlayMode.network, Icons.wifi_tethering, 'По сети'),
+        ]),
+        _head('ВРЕМЯ'),
+        for (var r = 0; r < 2; r++) ...[
+          if (r > 0) const SizedBox(height: 8),
+          _row([
+            for (final t in TimeControl.all.skip(r * 3).take(3))
+              _choice(
+                selected: time == t,
+                onTap: () => setState(() => time = t),
+                child: _text(t.label),
+              ),
+          ]),
+        ],
+        if (mode == PlayMode.bot) ...[
+          _head('СИЛА БОТА'),
+          _row([
+            for (final e in const [1600, 1700, 1800])
+              _choice(
+                selected: elo == e,
+                onTap: () => setState(() => elo = e),
+                child: _text('$e'),
+              ),
+          ]),
+          _head('ЦВЕТ'),
+          _row([
+            for (final s in Side.values)
+              _choice(
+                selected: side == s,
+                onTap: () => setState(() => side = s),
+                child: _text(s == Side.white ? 'Белые' : 'Чёрные'),
+              ),
+          ]),
+        ],
+        const SizedBox(height: 20),
+        _switch(
+          Icons.analytics_outlined,
+          'Анализ ходов',
+          analysis,
+          (v) => setState(() => analysis = v),
+        ),
+        if (mode == PlayMode.local) ...[
+          const SizedBox(height: 8),
+          _switch(
+            Icons.screen_rotation_alt,
+            'Поворачивать доску',
+            autoFlip,
+            (v) => setState(() => autoFlip = v),
+          ),
+        ],
+        const SizedBox(height: 20),
+        if (mode != PlayMode.network)
+          ChunkyButton(
+            icon: Icons.play_arrow_rounded,
+            label: 'Играть',
+            onPressed: () => _push(
+              mode == PlayMode.bot
+                  ? BotGameScreen(
+                      side: side,
+                      elo: elo,
+                      time: time,
+                      analysisOn: analysis,
+                    )
+                  : FriendGameScreen(
+                      time: time,
+                      analysisOn: analysis,
+                      autoFlip: autoFlip,
+                    ),
+            ),
+          )
+        else ...[
+          ChunkyButton(
+            icon: Icons.add,
+            label: 'Создать игру',
+            onPressed: () => _push(_HostScreen(time: time, analysis: analysis)),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: ip,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Адрес друга',
+              hintText: '192.168.1.5',
+              errorText: error,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Время и анализ в этом случае задаёт хозяин игры.
+          ChunkyButton(
+            primary: false,
+            icon: Icons.login,
+            label: busy ? 'Подключаюсь…' : 'Подключиться',
+            onPressed: busy ? null : _join,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _HostScreen extends StatefulWidget {
+  final TimeControl time;
+  final bool analysis;
+  const _HostScreen({required this.time, required this.analysis});
+
+  @override
+  State<_HostScreen> createState() => _HostScreenState();
+}
+
+class _HostScreenState extends State<_HostScreen> {
+  final host = NetSession.host();
+  List<String> addrs = [];
+  String? error;
+  bool handedOver = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _go();
+  }
+
+  Future<void> _go() async {
+    try {
+      await host.startHost();
+      final a = await NetSession.localAddresses();
+      if (mounted) setState(() => addrs = a);
+      await host.firstConnected;
+      if (mounted) _start();
+    } catch (_) {
+      if (mounted) {
+        setState(() => error = 'Порт ${NetSession.port} занят');
+      }
+    }
+  }
+
+  /// Друг подключился — партия начинается сразу с выбранными настройками.
+  void _start() {
+    handedOver = true;
+    host.send({
+      't': 'start',
+      'an': widget.analysis,
+      'sec': widget.time.seconds,
+      'inc': widget.time.inc,
+    });
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => FriendGameScreen(
+          link: host,
+          mine: Side.white,
+          time: widget.time,
+          analysisOn: widget.analysis,
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    if (!handedOver) host.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          '${widget.time.label}${widget.analysis ? ' · анализ' : ''}',
+        ),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Ваш адрес', style: TextStyle(color: C.sub)),
+              const SizedBox(height: 8),
+              if (addrs.isEmpty)
+                const Text(
+                  'Нет Wi-Fi сети',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              for (final a in addrs)
+                SelectableText(
+                  a,
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w900,
+                    color: C.gold,
+                  ),
+                ),
+              const SizedBox(height: 28),
+              if (error != null)
+                Text(error!, style: const TextStyle(color: C.red))
+              else ...[
+                const CircularProgressIndicator(),
+                const SizedBox(height: 10),
+                const Text('Жду друга…', style: TextStyle(color: C.sub)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:chess/chess.dart' as ch;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chess_trainer/logic/analysis.dart';
 import 'package:chess_trainer/logic/net.dart';
-import 'package:chess_trainer/data/lines.dart';
 
 void main() {
   test('NetSession: ходы идут, после обрыва гость переподключается и ничего не теряется', () async {

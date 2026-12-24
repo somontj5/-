@@ -7,9 +7,8 @@ import 'logic/games.dart';
 import 'logic/progress.dart';
 import 'logic/puzzles.dart';
 import 'ui/analysis_tab.dart';
-import 'ui/bot_game_screen.dart';
-import 'ui/friend_screen.dart';
 import 'ui/line_screen.dart';
+import 'ui/play_tab.dart';
 import 'ui/progress_tab.dart';
 import 'ui/puzzle_screen.dart';
 import 'ui/theme.dart';
@@ -69,11 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       PuzzleHome(),
-      _Tabbed(
-        title: 'Играть',
-        tabs: ['С ботом', 'С другом'],
-        children: [BotSetup(), FriendHome(embedded: true)],
-      ),
+      PlayTab(),
       AnalysisTab(),
       ProgressTab(),
     ];
@@ -153,17 +148,10 @@ class LineList extends StatelessWidget {
         final lines = allLines.where((l) => l.kind == kind).toList();
         final learned = progress.learnedOf(kind);
         final due = progress.dueLines.where((l) => l.kind == kind).length;
-        final isTrap = kind == LineKind.trap;
         return ListView(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
           children: [
-            _Summary(
-              learned: learned,
-              total: lines.length,
-              hint: isTrap
-                  ? 'Ловушка открывается, когда выучен дебют, в котором она встречается.'
-                  : 'Выучите дебют — под ним откроются ловушки.',
-            ),
+            _Summary(learned: learned, total: lines.length),
             if (due > 0) ...[
               const SizedBox(height: 10),
               Container(
@@ -312,8 +300,7 @@ class LineList extends StatelessWidget {
 class _Summary extends StatelessWidget {
   final int learned;
   final int total;
-  final String hint;
-  const _Summary({required this.learned, required this.total, required this.hint});
+  const _Summary({required this.learned, required this.total});
 
   @override
   Widget build(BuildContext context) {
@@ -340,8 +327,6 @@ class _Summary extends StatelessWidget {
             color: C.green,
           ),
         ),
-        const SizedBox(height: 10),
-        Text(hint, style: const TextStyle(fontSize: 12.5, color: C.sub, height: 1.3)),
       ]),
     );
   }

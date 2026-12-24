@@ -6,6 +6,7 @@ import 'package:chess_trainer/main.dart';
 import 'package:chess_trainer/ui/line_screen.dart';
 import 'package:chess_trainer/ui/bot_game_screen.dart';
 import 'package:chess_trainer/ui/friend_screen.dart';
+import 'package:chess_trainer/logic/clock.dart';
 import 'package:chess_trainer/ui/puzzle_screen.dart';
 import 'package:chess_trainer/ui/review_screen.dart';
 import 'package:chess_trainer/ui/theme.dart';
@@ -21,7 +22,7 @@ void main() {
       addTearDown(t.view.reset);
       await t.pumpWidget(const ChessTrapApp());
       for (final label in [
-        'Учить', 'Дебюты', 'Ловушки', 'Задачи', 'Играть', 'С ботом', 'С другом',
+        'Учить', 'Дебюты', 'Ловушки', 'Задачи', 'Играть', 'Вдвоём', 'По сети', 'С ботом',
         'Анализ', 'Прогресс', 'Учить'
       ]) {
         await t.tap(find.text(label).last);
@@ -45,7 +46,7 @@ void main() {
           }
         }
       }
-      for (final w in [const PuzzleScreen(), const ReviewScreen(sans: ['e4', 'e5']), const BotGameScreen(side: Side.black), const FriendHome(), const FriendGameScreen()]) {
+      for (final w in [const PuzzleScreen(), const ReviewScreen(sans: ['e4', 'e5']), const BotGameScreen(side: Side.black, time: TimeControl(60), analysisOn: true), const FriendGameScreen(time: TimeControl(600))]) {
         await t.pumpWidget(MaterialApp(theme: buildTheme(), home: w));
         await t.pump(const Duration(seconds: 1));
       }

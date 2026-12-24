@@ -104,6 +104,9 @@ class BoardView extends StatefulWidget {
   final Set<String> premove; // отложенный ход: [откуда, куда]
   final void Function(String square) onTap;
 
+  /// Можно ли тащить фигуры пальцем (только на экранах без прокрутки).
+  final bool draggable;
+
   const BoardView({
     super.key,
     required this.game,
@@ -117,6 +120,7 @@ class BoardView extends StatefulWidget {
     this.arrow,
     this.badges = const {},
     this.premove = const {},
+    this.draggable = false,
   });
 
   @override
@@ -132,6 +136,11 @@ class _Pc {
 
 class _BoardViewState extends State<BoardView> {
   final List<_Pc> _pcs = [];
+  final List<_Pc> _dying = []; // взятые фигуры: растворяются
+  String? _dragFrom;
+  Offset _dragAt = Offset.zero;
+  Offset _down = Offset.zero; // где палец коснулся доски
+  String? _dropped; // фигуру донесли пальцем — не проигрываем скольжение
   int _nextId = 0;
   String _sig = '';
 
@@ -199,10 +208,101 @@ class _BoardViewState extends State<BoardView> {
         moved.add(_Pc(_nextId++, e.key, e.value));
       }
     }
+    // Одна пропавшая фигура — взятие. Много — это перемотка, без эффектов.
+    _dying
+      ..clear()
+      ..addAll(loose.length == 1 && keep.isNotEmpty ? loose : const []);
     _pcs
       ..clear()
       ..addAll(keep)
       ..addAll(moved);
+  }
+
+  /// Левый верхний угол клетки.
+  Offset _pos(String sq, double cell) {
+    final f = _files.indexOf(sq[0]), r = int.parse(sq[1]);
+    return Offset((flipped ? 7 - f : f) * cell, (flipped ? r - 1 : 8 - r) * cell);
+  }
+
+  String? _squareAt(Offset p, double cell) {
+    final c = (p.dx / cell).floor(), r = (p.dy / cell).floor();
+    if (c < 0 || c > 7 || r < 0 || r > 7) return null;
+    return '${_files[flipped ? 7 - c : c]}${flipped ? r + 1 : 8 - r}';
+  }
+
+  Widget _piece(_Pc p) => Padding(
+        padding: const EdgeInsets.all(1),
+        child: SvgPicture.asset('assets/pieces/${p.key}.svg'),
+      );
+
+  Widget _pieces(double cell) {
+    return Stack(clipBehavior: Clip.none, children: [
+      for (final p in _dying)
+        Positioned(
+          key: ValueKey('dead-${p.id}'),
+          left: _pos(p.sq, cell).dx,
+          top: _pos(p.sq, cell).dy,
+          width: cell,
+          height: cell,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 1, end: 0),
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeInCubic,
+            builder: (_, v, child) => Opacity(
+                opacity: v,
+                child: Transform.scale(scale: 0.5 + v / 2, child: child)),
+            child: _piece(p),
+          ),
+        ),
+      for (final p in _pcs)
+        AnimatedPositioned(
+          key: ValueKey(p.id),
+          duration: p.sq == _dropped
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          curve: Curves.easeInOutCubic,
+          left: _pos(p.sq, cell).dx,
+          top: _pos(p.sq, cell).dy,
+          width: cell,
+          height: cell,
+          child: Opacity(
+            opacity: p.sq == _dragFrom && p.sq == selected ? 0.3 : 1,
+            child: AnimatedScale(
+              scale: p.sq == selected ? 1.12 : 1,
+              duration: const Duration(milliseconds: 140),
+              curve: Curves.easeOutBack,
+              child: _piece(p),
+            ),
+          ),
+        ),
+      // Значок появляется, когда фигура доехала, и не вылезает за край доски.
+      for (final e in badges.entries)
+        Positioned(
+          key: ValueKey('badge-${e.key}-${e.value.name}'),
+          left: (_pos(e.key, cell).dx + cell * 0.66)
+              .clamp(0.0, cell * (8 - 0.44)),
+          top: (_pos(e.key, cell).dy - cell * 0.14)
+              .clamp(0.0, cell * (8 - 0.44)),
+          width: cell * 0.44,
+          height: cell * 0.44,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 500),
+            curve: const Interval(0.45, 1, curve: Curves.easeOutBack),
+            builder: (_, v, child) => Transform.scale(scale: v, child: child),
+            child: MarkBadge(mark: e.value, size: cell * 0.44),
+          ),
+        ),
+      if (_dragFrom != null && _dragFrom == selected)
+        for (final p in _pcs.where((p) => p.sq == _dragFrom))
+          Positioned(
+            left: _dragAt.dx - cell * 0.8,
+            top: _dragAt.dy - cell * 1.25,
+            width: cell * 1.6,
+            height: cell * 1.6,
+            child: _piece(p),
+          ),
+    ]);
   }
 
   @override
@@ -210,83 +310,79 @@ class _BoardViewState extends State<BoardView> {
     _sync();
     return AspectRatio(
       aspectRatio: 1,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Column(
-              children: [
-                for (var r = 0; r < 8; r++)
-                  Expanded(
-                    child: Row(
-                      children: [
-                        for (var c = 0; c < 8; c++)
-                          Expanded(child: _square(r, c)),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-            IgnorePointer(
-              child: LayoutBuilder(builder: (_, box) {
-                final cell = box.maxWidth / 8;
-                return Stack(children: [
-                  for (final p in _pcs)
-                    AnimatedPositioned(
-                      key: ValueKey(p.id),
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      left: (flipped
-                              ? 7 - _files.indexOf(p.sq[0])
-                              : _files.indexOf(p.sq[0])) *
-                          cell,
-                      top: (flipped ? int.parse(p.sq[1]) - 1 : 8 - int.parse(p.sq[1])) *
-                          cell,
-                      width: cell,
-                      height: cell,
-                      child: Padding(
-                        padding: const EdgeInsets.all(1),
-                        child: SvgPicture.asset('assets/pieces/${p.key}.svg'),
+      child: LayoutBuilder(builder: (_, box) {
+        final cell = box.maxWidth / 8;
+        final board = ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Column(
+                children: [
+                  for (var r = 0; r < 8; r++)
+                    Expanded(
+                      child: Row(
+                        children: [
+                          for (var c = 0; c < 8; c++)
+                            Expanded(child: _square(r, c)),
+                        ],
                       ),
                     ),
-                  for (final e in badges.entries)
-                    Positioned(
-                      key: ValueKey('badge-${e.key}'),
-                      left: (flipped
-                                  ? 7 - _files.indexOf(e.key[0])
-                                  : _files.indexOf(e.key[0])) *
-                              cell +
-                          cell * 0.60,
-                      top: (flipped
-                                  ? int.parse(e.key[1]) - 1
-                                  : 8 - int.parse(e.key[1])) *
-                              cell -
-                          cell * 0.06,
-                      width: cell * 0.46,
-                      height: cell * 0.46,
-                      child: MarkBadge(mark: e.value, size: cell * 0.46),
-                    ),
-                ]);
-              }),
-            ),
-            IgnorePointer(
-              child: Column(children: [
-                for (var r = 0; r < 8; r++)
-                  Expanded(
-                    child: Row(children: [
-                      for (var c = 0; c < 8; c++) Expanded(child: _target(r, c)),
-                    ]),
-                  ),
-              ]),
-            ),
-            if (arrow != null)
-              IgnorePointer(
-                child: CustomPaint(painter: _ArrowPainter(arrow!, flipped)),
+                ],
               ),
-          ],
-        ),
-      ),
+              IgnorePointer(
+                child: Column(children: [
+                  for (var r = 0; r < 8; r++)
+                    Expanded(
+                      child: Row(children: [
+                        for (var c = 0; c < 8; c++)
+                          Expanded(child: _target(r, c)),
+                      ]),
+                    ),
+                ]),
+              ),
+              IgnorePointer(child: _pieces(cell)),
+              if (arrow != null)
+                IgnorePointer(
+                  child: CustomPaint(painter: _ArrowPainter(arrow!, flipped)),
+                ),
+            ],
+          ),
+        );
+        if (!widget.draggable) return board;
+        return GestureDetector(
+          // Начало берём по касанию: к старту жеста палец уже уехал.
+          onPanDown: (d) => _down = d.localPosition,
+          onPanStart: (d) {
+            final sq = _squareAt(_down, cell);
+            if (sq == null || game.get(sq) == null) return;
+            // Чужая фигура под боем — не начало перетаскивания (иначе это взятие).
+            if (selected != sq && targets.contains(sq)) return;
+            if (selected != sq) onTap(sq);
+            setState(() {
+              _dragFrom = sq;
+              _dragAt = d.localPosition;
+              _dropped = null;
+            });
+          },
+          onPanUpdate: (d) {
+            if (_dragFrom != null) setState(() => _dragAt = d.localPosition);
+          },
+          onPanEnd: (_) {
+            final from = _dragFrom;
+            if (from == null) return;
+            final to = _squareAt(_dragAt, cell);
+            setState(() => _dragFrom = null);
+            // Легальность проверяет обработчик касания.
+            if (to != null && to != from) {
+              _dropped = to;
+              onTap(to);
+            }
+          },
+          onPanCancel: () => setState(() => _dragFrom = null),
+          child: board,
+        );
+      }),
     );
   }
 
@@ -322,6 +418,11 @@ class _BoardViewState extends State<BoardView> {
     if (lastMove.contains(sq)) {
       color = Color.alphaBlend(const Color(0x88F5F56A), color);
     }
+    // Клетка хода окрашивается в цвет оценки.
+    final mark = badges[sq];
+    if (mark != null) {
+      color = Color.alphaBlend(markColor(mark).withValues(alpha: 0.55), color);
+    }
     if (hint.contains(sq)) {
       color = Color.alphaBlend(const Color(0xB03D8BFF), color);
     }
@@ -335,11 +436,24 @@ class _BoardViewState extends State<BoardView> {
       color = Color.alphaBlend(const Color(0xC0E53935), color);
     }
     final txt = dark ? kLight : kDark;
+    final p = game.get(sq);
+    final check =
+        p != null && p.type.name == 'k' && p.color == game.turn && game.in_check;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => onTap(sq),
-      child: Container(
-        color: color,
+      onTap: () {
+        _dropped = null;
+        onTap(sq);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        decoration: BoxDecoration(
+          color: color,
+          gradient: check
+              ? RadialGradient(
+                  colors: [const Color(0xFFE53935), color], stops: const [0.25, 1])
+              : null,
+        ),
         child: Stack(
           fit: StackFit.expand,
           children: [

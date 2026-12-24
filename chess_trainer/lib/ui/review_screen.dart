@@ -25,7 +25,7 @@ class ReviewScreen extends StatefulWidget {
 
 class _ReviewScreenState extends State<ReviewScreen> {
   // Свой процесс движка, чтобы не мешать анализу идущей партии.
-  final LiveAnalysis a = LiveAnalysis(engineId: 3);
+  final LiveAnalysis a = LiveAnalysis(engineId: 3, ms: 1300);
   late final List<String> sans = List.of(widget.sans);
   int at = 0; // сколько полуходов показано
   bool showBest = false;
@@ -77,8 +77,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               const Padding(
                 padding: EdgeInsets.only(bottom: 8),
                 child: MessagePanel(
-                    text: 'Движок на этом устройстве недоступен: оценок и значков '
-                        'не будет. Партию можно листать.',
+                    text: 'Анализ недоступен на этом устройстве',
                     color: C.red),
               )
             else if (a.reviews.length < n) ...[
@@ -164,8 +163,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
           BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(10)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (at == 0)
-          const Text('Листайте ходы: у каждого будет оценка и объяснение.',
-              style: TextStyle(fontSize: 14.5, height: 1.35))
+          const Text('Начальная позиция',
+              style: TextStyle(fontWeight: FontWeight.w800))
         else ...[
           Row(children: [
             if (r != null) ...[
