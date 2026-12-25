@@ -2,7 +2,7 @@ import 'package:chess/chess.dart' as ch;
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../logic/analysis.dart' show Mark;
+import '../logic/analysis.dart' show Mark, Replay;
 import '../logic/engine.dart';
 import 'mark_style.dart';
 
@@ -13,24 +13,11 @@ const kDark = Color(0xFF769656);
 Set<String> legalTargets(ch.Chess g, String sq) =>
     g.generate_moves({'square': sq}).map((m) => m.toAlgebraic).toSet();
 
-/// Партия после [n] полуходов.
-ch.Chess gameAt(List<String> sans, int n) {
-  final g = ch.Chess();
-  for (var i = 0; i < n && i < sans.length; i++) {
-    final m = moveFromSan(g, sans[i]);
-    if (m == null) break;
-    g.make_move(m);
-  }
-  return g;
-}
+/// Партия после [n] полуходов (без истории ходов — только для показа).
+ch.Chess gameAt(List<String> sans, int n) => ch.Chess.fromFEN(Replay.fen(sans, n));
 
 /// Клетки последнего хода после [n] полуходов.
-Set<String> lastMoveAt(List<String> sans, int n) {
-  if (n <= 0 || n > sans.length) return {};
-  final g = gameAt(sans, n - 1);
-  final m = moveFromSan(g, sans[n - 1]);
-  return m == null ? {} : {m.fromAlgebraic, m.toAlgebraic};
-}
+Set<String> lastMoveAt(List<String> sans, int n) => Replay.squares(sans, n);
 
 /// Экран партии: содержимое по центру, доска не шире 560 и не выше экрана.
 class GameBody extends StatelessWidget {
@@ -341,7 +328,7 @@ class _BoardViewState extends State<BoardView> {
                     ),
                 ]),
               ),
-              IgnorePointer(child: _pieces(cell)),
+              IgnorePointer(child: RepaintBoundary(child: _pieces(cell))),
               if (arrow != null)
                 IgnorePointer(
                   child: CustomPaint(painter: _ArrowPainter(arrow!, flipped)),

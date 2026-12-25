@@ -25,6 +25,7 @@ class _PlayTabState extends State<PlayTab> {
   static PlayMode mode = PlayMode.bot;
   static TimeControl time = TimeControl.all[4];
   static bool analysis = false;
+  static bool comments = true;
   static int elo = 1600;
   static Side? side = Side.white; // null — случайный цвет
   static bool autoFlip = false;
@@ -258,6 +259,13 @@ class _PlayTabState extends State<PlayTab> {
         ],
         const SizedBox(height: 20),
         _switch(
+          Icons.chat_bubble_outline,
+          'Комментарии',
+          comments,
+          (v) => setState(() => comments = v),
+        ),
+        const SizedBox(height: 8),
+        _switch(
           Icons.analytics_outlined,
           'Анализ ходов',
           analysis,
@@ -285,10 +293,12 @@ class _PlayTabState extends State<PlayTab> {
                       elo: elo,
                       time: time,
                       analysisOn: analysis,
+                      comments: comments,
                     )
                   : FriendGameScreen(
                       time: time,
                       analysisOn: analysis,
+                      comments: comments,
                       autoFlip: autoFlip,
                     ),
             ),
@@ -300,6 +310,7 @@ class _PlayTabState extends State<PlayTab> {
             onPressed: () => _push(_HostScreen(
                 time: time,
                 analysis: analysis,
+                comments: comments,
                 online: online,
                 side: side ?? randomSide())),
           ),
@@ -331,11 +342,13 @@ class _PlayTabState extends State<PlayTab> {
 class _HostScreen extends StatefulWidget {
   final TimeControl time;
   final bool analysis;
+  final bool comments;
   final Side side;
   final bool online;
   const _HostScreen(
       {required this.time,
       required this.analysis,
+      required this.comments,
       required this.side,
       required this.online});
 
@@ -392,6 +405,7 @@ class _HostScreenState extends State<_HostScreen> {
       't': 'start',
       'host': widget.side == Side.white ? 'w' : 'b',
       'an': widget.analysis,
+      'com': widget.comments,
       'sec': widget.time.seconds,
       'inc': widget.time.inc,
     });
@@ -402,6 +416,7 @@ class _HostScreenState extends State<_HostScreen> {
           mine: widget.side,
           time: widget.time,
           analysisOn: widget.analysis,
+          comments: widget.comments,
         ),
       ),
     );

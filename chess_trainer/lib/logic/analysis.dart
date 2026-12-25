@@ -140,17 +140,52 @@ ch.Move? moveFromUci(ch.Chess g, String uci) {
   return null;
 }
 
+/// Разобранная партия. Запоминается: проигрывать все ходы заново на каждой
+/// перерисовке слишком дорого, из-за этого длинные партии начинали лагать.
+class Replay {
+  static final List<String> _sans = [];
+  static final List<String> _fens = [ch.Chess().fen];
+  static final List<Set<String>> _squares = [];
+
+  /// Досчитывает только новые ходы.
+  static void _sync(List<String> sans) {
+    var same = 0;
+    while (same < _sans.length && same < sans.length && _sans[same] == sans[same]) {
+      same++;
+    }
+    if (same == sans.length) return;
+    _sans.length = same;
+    _squares.length = same;
+    _fens.length = same + 1;
+    final g = ch.Chess.fromFEN(_fens.last);
+    for (var i = same; i < sans.length; i++) {
+      final m = moveFromSan(g, sans[i]);
+      if (m == null) break;
+      _squares.add({m.fromAlgebraic, m.toAlgebraic});
+      g.make_move(m);
+      _sans.add(sans[i]);
+      _fens.add(g.fen);
+    }
+  }
+
+  /// Позиция после [n] полуходов.
+  static String fen(List<String> sans, int n) {
+    _sync(sans);
+    return _fens[n.clamp(0, math.min(sans.length, _sans.length))];
+  }
+
+  /// Клетки хода номер [n] (считая с 1).
+  static Set<String> squares(List<String> sans, int n) {
+    _sync(sans);
+    if (n <= 0 || n > sans.length || n > _squares.length) return {};
+    return {..._squares[n - 1]};
+  }
+}
+
 /// Позиции (FEN) до каждого хода и после последнего.
 List<String> fensFromSans(List<String> sans) {
-  final g = ch.Chess();
-  final res = [g.fen];
-  for (final s in sans) {
-    final m = moveFromSan(g, s);
-    if (m == null) break;
-    g.make_move(m);
-    res.add(g.fen);
-  }
-  return res;
+  Replay._sync(sans);
+  return Replay._fens.sublist(0, math.min(sans.length, Replay._sans.length) + 1);
 }
 
 /// Анализ партии: отдельный экземпляр Stockfish без ограничения силы.
@@ -316,6 +351,7 @@ class LiveAnalysis extends ChangeNotifier {
   String? bestUci; // лучший ход в текущей позиции
   final Map<int, MoveReview> reviews = {};
   int _gen = 0;
+  List<String> _seen = const [];
   bool _disposed = false;
 
   Future<void> setOn(bool v, List<String> sans) async {
@@ -347,9 +383,14 @@ class LiveAnalysis extends ChangeNotifier {
     final moves = List.of(sans);
     final fens = fensFromSans(moves);
     final n = fens.length - 1;
-    // Партия началась заново.
-    reviews.removeWhere((k, v) => k >= moves.length || v.san != moves[k]);
-    evals.removeWhere((k, _) => k > n);
+    // Партия началась заново или пошла иначе: прежние оценки дальше не годятся.
+    var same = 0;
+    while (same < _seen.length && same < moves.length && _seen[same] == moves[same]) {
+      same++;
+    }
+    _seen = moves;
+    reviews.removeWhere((k, _) => k >= same);
+    evals.removeWhere((k, _) => k > same);
     // Сначала два последних хода (их значки нужны сразу), потом остальные.
     final order = [
       if (n >= 1) n - 1,
@@ -361,7 +402,10 @@ class LiveAnalysis extends ChangeNotifier {
       if (e == null || gen != _gen || _disposed) return;
       _setEval(0, fens[0], e, true);
     }
+    final fresh = <int>{};
     for (final ply in order) {
+      // Разобранные ходы не пересчитываем: иначе каждый ход дороже прошлого.
+      if (reviews.containsKey(ply)) continue;
       final before = await az.eval(fens[ply], ms: ms);
       if (gen != _gen || _disposed || before == null) return;
       final after = await az.eval(fens[ply + 1], ms: ms);
@@ -369,17 +413,20 @@ class LiveAnalysis extends ChangeNotifier {
       _setEval(ply, fens[ply], before, false);
       _setEval(ply + 1, fens[ply + 1], after, ply + 1 == n);
       _review(ply, moves, fens, before, after);
+      fresh.add(ply);
       notifyListeners();
     }
-    // Два последних хода разбирались раньше предыдущих: пересчитываем их,
-    // чтобы учесть ошибку соперника ходом раньше («упущено»).
-    for (var ply = math.max(0, n - 2); ply < n; ply++) {
+    // Часть ходов разбиралась раньше предыдущих: пересчитываем их и следующие
+    // по порядку, чтобы учесть ошибку соперника ходом раньше («упущено»).
+    final again = {...fresh, for (final p in fresh) p + 1}.toList()..sort();
+    for (final ply in again) {
+      if (!reviews.containsKey(ply)) continue;
       final before = az.cache[fens[ply]], after = az.cache[fens[ply + 1]];
       if (before != null && after != null) {
         _review(ply, moves, fens, before, after);
       }
     }
-    if (n > 0) notifyListeners();
+    if (fresh.isNotEmpty) notifyListeners();
   }
 
   void _setEval(int i, String fen, PosEval e, bool current) {

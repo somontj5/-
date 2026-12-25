@@ -10,6 +10,7 @@ import '../logic/games.dart';
 import '../logic/link.dart';
 import '../main.dart' show games;
 import 'board.dart';
+import 'coach_panel.dart';
 import 'game_layout.dart';
 import 'review_screen.dart';
 import 'theme.dart';
@@ -21,6 +22,7 @@ class FriendGameScreen extends StatefulWidget {
   final Side? mine;
   final bool started;
   final bool analysisOn;
+  final bool comments; // комментарии во время партии
   final TimeControl time;
   final bool autoFlip; // на одном устройстве: поворачивать доску к ходящему
   const FriendGameScreen(
@@ -29,6 +31,7 @@ class FriendGameScreen extends StatefulWidget {
       this.mine,
       this.started = true,
       this.analysisOn = false,
+      this.comments = false,
       this.time = TimeControl.none,
       this.autoFlip = false});
 
@@ -48,6 +51,7 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
   String? result;
   String detail = '';
   int? viewPly;
+  late bool comments = widget.comments;
   bool flip = false; // доска повёрнута к чёрным (на одном устройстве)
   Timer? _flipTimer;
   late bool started = widget.started;
@@ -96,7 +100,7 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
     super.initState();
     widget.link?.onChange = _onLink;
     widget.link?.onMessage = _onNet;
-    if (widget.analysisOn) analysis.setOn(true, sans);
+    if (widget.analysisOn || widget.comments) analysis.setOn(true, sans);
   }
 
   @override
@@ -225,7 +229,10 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
           clock = _newClock(TimeControl(
               m['sec'] as int? ?? 0, m['inc'] as int? ?? 0));
         });
-        if (m['an'] == true && !analysis.on) analysis.setOn(true, sans);
+        if (!isHost) setState(() => comments = m['com'] == true);
+        if ((m['an'] == true || comments) && !analysis.on) {
+          analysis.setOn(true, sans);
+        }
       case 'resign':
         setState(() => _finish('Победа!', 'соперник сдался'));
       case 'flag':
@@ -340,6 +347,17 @@ class _FriendGameScreenState extends State<FriendGameScreen> with BoardTapper {
           return GameLayout(
             sans: sans,
             viewing: cur,
+            coach: comments
+                ? CoachPanel(
+                    analysis: analysis,
+                    sans: sans,
+                    ply: shownPly,
+                    who: (white) => _net
+                        ? (white == _iAmWhite ? 'Ваш ход' : 'Ход друга')
+                        : (white ? 'Белые' : 'Чёрные'),
+                    human: (_) => true,
+                  )
+                : null,
             onView: (p) => _view(p >= sans.length ? null : p),
             banner: waiting == null
                 ? null

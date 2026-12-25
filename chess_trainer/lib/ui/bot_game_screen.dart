@@ -9,6 +9,7 @@ import '../logic/games.dart';
 import '../logic/uci.dart';
 import '../main.dart' show games, progress;
 import 'board.dart';
+import 'coach_panel.dart';
 import 'game_layout.dart';
 import 'review_screen.dart';
 
@@ -18,6 +19,7 @@ class BotGameScreen extends StatefulWidget {
   final int elo;
   final TimeControl time;
   final bool analysisOn;
+  final bool comments; // комментарии во время партии
   final bool randomSide; // цвет выбран случайно: новая партия бросает заново
   const BotGameScreen(
       {super.key,
@@ -25,6 +27,7 @@ class BotGameScreen extends StatefulWidget {
       this.elo = 1600,
       this.time = TimeControl.none,
       this.analysisOn = false,
+      this.comments = false,
       this.randomSide = false});
 
   @override
@@ -85,7 +88,7 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
   }
 
   Future<void> _boot() async {
-    if (widget.analysisOn) _startAnalysis();
+    if (widget.analysisOn || widget.comments) _startAnalysis();
     await engine.start(
         elo: level.uciElo,
         hash: level.max ? 128 : 16,
@@ -171,6 +174,12 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
 
   Future<void> _botMove() async {
     setState(() => thinking = true);
+    // Сначала разбор вашего хода, потом поиск бота: вместе они делят ядра и
+    // комментарий выходит менее точным. На часах не ждём.
+    if (level.max && analysis.on && !widget.time.timed) {
+      await analysis.az.eval(game.fen, ms: analysis.ms);
+      if (!mounted || _gone || result != null) return;
+    }
     final started = DateTime.now();
     // В цейтноте бот думает быстрее.
     var ms = level.ms;
@@ -231,7 +240,8 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
           randomSide: widget.randomSide,
           elo: widget.elo,
           time: widget.time,
-          analysisOn: widget.analysisOn)));
+          analysisOn: widget.analysisOn,
+          comments: widget.comments)));
 
   void _view(int? v) => setState(() {
         viewPly = v;
@@ -267,6 +277,15 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
           return GameLayout(
             sans: sans,
             viewing: cur,
+            coach: widget.comments
+                ? CoachPanel(
+                    analysis: analysis,
+                    sans: sans,
+                    ply: shownPly,
+                    who: (white) => white == _userWhite ? 'Ваш ход' : 'Мой ход',
+                    human: (white) => white == _userWhite,
+                  )
+                : null,
             onView: (p) => _view(p >= sans.length ? null : p),
             top: _bar(!_userWhite),
             bottom: _bar(_userWhite),

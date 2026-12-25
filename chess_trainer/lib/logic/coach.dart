@@ -240,3 +240,41 @@ String explainMove({
   if (out.isEmpty) out.add('Ход заметно ухудшает позицию.');
   return out.join(' ');
 }
+
+/// Комментарий во время партии: что ход меняет и чего ждать дальше, без похвал.
+String liveText({
+  required ch.Chess pos, // позиция до хода
+  required ch.Move move,
+  required MoveReview review,
+  required PosEval after,
+  bool showReply = true, // false — не подсказывать тому, кто сейчас ходит
+}) {
+  // Для ошибок объяснение уже есть: чем накажут и что было лучше.
+  if (isBad(review.mark)) return review.why;
+  final next = ch.Chess.fromFEN(pos.fen)..make_move(move);
+  if (next.in_checkmate) return 'Мат.';
+  final out = <String>[];
+  if (review.mark == Mark.book) {
+    out.add(review.why);
+  } else {
+    out.add(purpose(pos, move));
+    if (review.mark == Mark.brilliant) {
+      out.add('Это жертва: материал вернётся позицией.');
+    } else if (review.mark == Mark.great) {
+      out.add('Остальные ходы здесь заметно хуже.');
+    }
+  }
+  final mate = mateIn(after.cp);
+  if (mate != null && mate < 0) out.add('Впереди мат в ${-mate}.');
+  final reply = !showReply || after.lines.isEmpty
+      ? null : moveFromUci(next, after.lines.first.pv.split(' ').first);
+  if (reply != null) {
+    final why = purpose(next, reply);
+    out.add('Сильнейший ответ — ${next.move_to_san(reply)}: '
+        '${why[0].toLowerCase()}${why.substring(1)}');
+  }
+  if (review.mark == Mark.good && review.bestSan != null && review.bestSan != review.san) {
+    out.add('Точнее было ${review.bestSan}.');
+  }
+  return out.join(' ');
+}

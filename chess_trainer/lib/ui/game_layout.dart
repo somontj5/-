@@ -18,6 +18,7 @@ class GameLayout extends StatelessWidget {
   final Widget? banner; // например, «связь потеряна»
   final int? viewing; // сколько полуходов сейчас на доске
   final void Function(int ply)? onView; // касание хода в записи
+  final Widget? coach; // комментарии над доской
 
   const GameLayout({
     super.key,
@@ -31,11 +32,13 @@ class GameLayout extends StatelessWidget {
     this.banner,
     this.viewing,
     this.onView,
+    this.coach,
   });
 
   static const _edge = 60.0; // одинаково сверху и снизу — доска по центру
   static const _bar = 52.0;
   static const _eval = 14.0;
+  static const _talk = 112.0; // не меньше стольки под комментарии
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +46,7 @@ class GameLayout extends StatelessWidget {
       child: Column(
         children: [
           SizedBox(
-            height: _edge,
+            height: coach == null ? _edge : 32,
             child: banner ??
                 _MoveStrip(sans: sans, viewing: viewing, onView: onView),
           ),
@@ -52,7 +55,9 @@ class GameLayout extends StatelessWidget {
               builder: (context, box) {
                 final side = [
                   box.maxWidth - 12,
-                  box.maxHeight - 2 * (_bar + _eval),
+                  box.maxHeight -
+                      2 * (_bar + _eval) -
+                      (coach == null ? 0 : _talk - _eval),
                   560.0,
                 ].reduce((a, b) => a < b ? a : b).clamp(80.0, 560.0);
                 return Center(
@@ -61,8 +66,10 @@ class GameLayout extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (coach != null)
+                          Expanded(child: coach!),
                         SizedBox(height: _bar, child: top),
-                        const SizedBox(height: _eval),
+                        if (coach == null) const SizedBox(height: _eval),
                         Stack(
                           alignment: Alignment.center,
                           children: [
@@ -73,7 +80,7 @@ class GameLayout extends StatelessWidget {
                         ),
                         SizedBox(
                           height: _eval,
-                          child: evalShare == null
+                          child: evalShare == null || coach != null
                               ? null
                               : Center(
                                   child: EvalBar(
@@ -91,7 +98,7 @@ class GameLayout extends StatelessWidget {
             ),
           ),
           SizedBox(
-            height: _edge,
+            height: coach == null ? _edge : 52,
             child: Row(children: [for (final a in actions) Expanded(child: a)]),
           ),
         ],
