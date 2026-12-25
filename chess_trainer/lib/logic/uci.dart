@@ -20,7 +20,7 @@ class EngLine {
   const EngLine(this.cp, this.best, this.pv);
 }
 
-/// Stockfish 16 (NNUE), запущенный отдельным процессом (см. MainActivity.kt).
+/// Stockfish 19 (NNUE), запущенный отдельным процессом (см. MainActivity.kt).
 /// Если движка нет (тесты, веб), [start] возвращает false, а приложение
 /// переходит на встроенный простой бот.
 class UciEngine {
@@ -38,12 +38,16 @@ class UciEngine {
   bool ready = false;
   Future<void> _lock = Future.value();
 
-  static const netName = 'nn-5af11540bbfe.nnue';
-  static const netSize = 40119326;
+  static const netName = 'nn-1a298aa575a0.nnue';
+  static const netSize = 98511183;
 
   /// Потоки для анализа: половина ядер, не больше четырёх.
   static int get analysisThreads =>
       (Platform.numberOfProcessors ~/ 2).clamp(1, 4);
+
+  /// Потоки бота «Макс»: все ядра, кроме двух, но не больше шести.
+  static int get maxThreads =>
+      (Platform.numberOfProcessors - 2).clamp(1, 6);
 
   Future<bool> start({int? elo, int hash = 16, int threads = 1}) async {
     _mpv = 1;
@@ -66,14 +70,11 @@ class UciEngine {
         _send('setoption name UCI_LimitStrength value true');
         _send('setoption name UCI_Elo value $elo');
       }
-      try {
-        final net = await _m.invokeMethod<String>(
-            'net', {'name': netName, 'size': netSize});
-        _send('setoption name EvalFile value $net');
-      } catch (_) {
-        // Нет места под сеть — движок считает по старой формуле.
-        _send('setoption name Use NNUE value false');
-      }
+      // Без сети Stockfish 19 играть не умеет: если файл не скопировался,
+      // сработает catch ниже и приложение перейдёт на простой бот.
+      final net = await _m.invokeMethod<String>(
+          'net', {'name': netName, 'size': netSize});
+      _send('setoption name EvalFile value $net');
       await _ask('isready', 'readyok');
       ready = true;
     } catch (_) {
@@ -88,7 +89,7 @@ class UciEngine {
   Future<void> _ask(String cmd, String until) {
     final f = _ctrl.stream
         .firstWhere((l) => l.startsWith(until))
-        .timeout(const Duration(seconds: 12));
+        .timeout(const Duration(seconds: 30));
     _send(cmd);
     return f;
   }

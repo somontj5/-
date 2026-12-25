@@ -59,7 +59,7 @@ class BotLevel {
     BotLevel(2000),
     BotLevel(2300),
     BotLevel(2600, ms: 1000),
-    BotLevel(3200, ms: 1500),
+    BotLevel(3200, ms: 3000),
   ];
 
   static BotLevel of(int elo) =>

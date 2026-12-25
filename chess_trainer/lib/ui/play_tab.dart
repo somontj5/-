@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../data/lines.dart';
 import '../logic/clock.dart';
 import '../logic/engine.dart';
+import '../logic/link.dart';
 import '../logic/net.dart';
+import '../logic/online.dart';
 import 'bot_game_screen.dart';
 import 'friend_screen.dart';
 import 'theme.dart';
@@ -26,6 +28,7 @@ class _PlayTabState extends State<PlayTab> {
   static int elo = 1600;
   static Side? side = Side.white; // null — случайный цвет
   static bool autoFlip = false;
+  static bool online = true; // «по сети»: интернет или общий Wi-Fi
 
   final ip = TextEditingController();
   bool busy = false;
@@ -42,6 +45,10 @@ class _PlayTabState extends State<PlayTab> {
 
   Future<void> _join() async {
     final host = ip.text.trim();
+    if (online && !OnlineSession.validCode(host)) {
+      setState(() => error = 'Введите 6 цифр кода');
+      return;
+    }
     if (host.isEmpty) {
       setState(() => error = 'Введите адрес друга');
       return;
@@ -50,13 +57,17 @@ class _PlayTabState extends State<PlayTab> {
       busy = true;
       error = null;
     });
+    final net = online;
     try {
-      final link = NetSession.guest(host);
-      try {
-        await link.joinFirst();
-      } catch (e) {
-        await link.close();
-        rethrow;
+      final GameLink link;
+      if (net) {
+        final s = OnlineSession.guest(host);
+        link = s;
+        await _try(s, s.join);
+      } else {
+        final s = NetSession.guest(host);
+        link = s;
+        await _try(s, s.joinFirst);
       }
       if (!mounted) {
         link.close();
@@ -68,9 +79,20 @@ class _PlayTabState extends State<PlayTab> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = 'Не удалось подключиться. Нужна одна Wi-Fi сеть.';
+          error = net
+              ? 'Игра не найдена. Проверьте код и интернет.'
+              : 'Не удалось подключиться. Нужна одна Wi-Fi сеть.';
         });
       }
+    }
+  }
+
+  Future<void> _try(GameLink link, Future<void> Function() connect) async {
+    try {
+      await connect();
+    } catch (e) {
+      await link.close();
+      rethrow;
     }
   }
 
@@ -175,6 +197,24 @@ class _PlayTabState extends State<PlayTab> {
           _modeCard(PlayMode.local, Icons.people_alt_outlined, 'Вдвоём'),
           _modeCard(PlayMode.network, Icons.wifi_tethering, 'По сети'),
         ]),
+        if (mode == PlayMode.network) ...[
+          const SizedBox(height: 8),
+          _row([
+            for (final (v, label) in const [
+              (true, 'Интернет'),
+              (false, 'Один Wi-Fi'),
+            ])
+              _choice(
+                selected: online == v,
+                onTap: () => setState(() {
+                  online = v;
+                  error = null;
+                  ip.clear();
+                }),
+                child: _text(label),
+              ),
+          ]),
+        ],
         _head('ВРЕМЯ'),
         for (var r = 0; r < 2; r++) ...[
           if (r > 0) const SizedBox(height: 8),
@@ -260,6 +300,7 @@ class _PlayTabState extends State<PlayTab> {
             onPressed: () => _push(_HostScreen(
                 time: time,
                 analysis: analysis,
+                online: online,
                 side: side ?? randomSide())),
           ),
           const SizedBox(height: 16),
@@ -267,8 +308,8 @@ class _PlayTabState extends State<PlayTab> {
             controller: ip,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: 'Адрес друга',
-              hintText: '192.168.1.5',
+              labelText: online ? 'Код игры' : 'Адрес друга',
+              hintText: online ? '6 цифр' : '192.168.1.5',
               errorText: error,
               border: const OutlineInputBorder(),
             ),
@@ -291,18 +332,24 @@ class _HostScreen extends StatefulWidget {
   final TimeControl time;
   final bool analysis;
   final Side side;
+  final bool online;
   const _HostScreen(
-      {required this.time, required this.analysis, required this.side});
+      {required this.time,
+      required this.analysis,
+      required this.side,
+      required this.online});
 
   @override
   State<_HostScreen> createState() => _HostScreenState();
 }
 
 class _HostScreenState extends State<_HostScreen> {
-  final host = NetSession.host();
-  List<String> addrs = [];
+  late final GameLink host =
+      widget.online ? OnlineSession.host() : NetSession.host();
+  List<String> addrs = []; // код игры или адреса в Wi-Fi
   String? error;
   bool handedOver = false;
+  bool ready = false;
 
   @override
   void initState() {
@@ -312,14 +359,28 @@ class _HostScreenState extends State<_HostScreen> {
 
   Future<void> _go() async {
     try {
-      await host.startHost();
-      final a = await NetSession.localAddresses();
-      if (mounted) setState(() => addrs = a);
+      final h = host;
+      List<String> a;
+      if (h is OnlineSession) {
+        await h.startHost();
+        a = [h.code];
+      } else {
+        await (h as NetSession).startHost();
+        a = await NetSession.localAddresses();
+      }
+      if (mounted) {
+        setState(() {
+          addrs = a;
+          ready = true;
+        });
+      }
       await host.firstConnected;
       if (mounted) _start();
     } catch (_) {
       if (mounted) {
-        setState(() => error = 'Порт ${NetSession.port} занят');
+        setState(() => error = widget.online
+            ? 'Нет связи с сервером. Проверьте интернет.'
+            : 'Порт ${NetSession.port} занят');
       }
     }
   }
@@ -366,12 +427,15 @@ class _HostScreenState extends State<_HostScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Ваш адрес', style: TextStyle(color: C.sub)),
+              Text(widget.online ? 'Код игры' : 'Ваш адрес',
+                  style: const TextStyle(color: C.sub)),
               const SizedBox(height: 8),
               if (addrs.isEmpty)
-                const Text(
-                  'Нет Wi-Fi сети',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                Text(
+                  widget.online
+                      ? (error == null ? 'Создаю…' : '')
+                      : (ready ? 'Нет Wi-Fi сети' : ''),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               for (final a in addrs)
                 SelectableText(

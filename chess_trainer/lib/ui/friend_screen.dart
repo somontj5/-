@@ -7,7 +7,7 @@ import '../data/lines.dart';
 import '../logic/analysis.dart';
 import '../logic/clock.dart';
 import '../logic/games.dart';
-import '../logic/net.dart';
+import '../logic/link.dart';
 import '../main.dart' show games;
 import 'board.dart';
 import 'game_layout.dart';
@@ -17,7 +17,7 @@ import 'theme.dart';
 /// Партия с другом. [link] == null — на одном устройстве; иначе по сети,
 /// [mine] — ваш цвет. Гость получает настройки партии от хозяина.
 class FriendGameScreen extends StatefulWidget {
-  final NetSession? link;
+  final GameLink? link;
   final Side? mine;
   final bool started;
   final bool analysisOn;

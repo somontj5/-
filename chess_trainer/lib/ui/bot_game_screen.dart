@@ -88,8 +88,8 @@ class _BotGameScreenState extends State<BotGameScreen> with BoardTapper {
     if (widget.analysisOn) _startAnalysis();
     await engine.start(
         elo: level.uciElo,
-        hash: level.max ? 48 : 16,
-        threads: level.max ? UciEngine.analysisThreads : 1);
+        hash: level.max ? 128 : 16,
+        threads: level.max ? UciEngine.maxThreads : 1);
     if (!mounted || _gone) return;
     if (!_userTurn) {
       _botMove();

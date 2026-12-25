@@ -24,6 +24,8 @@ class MainActivity : FlutterActivity() {
     private fun netFile(name: String, size: Long): String {
         val f = File(filesDir, name)
         if (f.length() != size) {
+            // Сети прошлых версий больше не нужны.
+            filesDir.listFiles()?.filter { it.name.endsWith(".nnue") && it.name != name }?.forEach { it.delete() }
             val tmp = File(filesDir, "$name.tmp")
             assets.open("flutter_assets/assets/$name").use { i ->
                 tmp.outputStream().use { o -> i.copyTo(o) }
@@ -31,6 +33,14 @@ class MainActivity : FlutterActivity() {
             if (!tmp.renameTo(f)) throw IllegalStateException("rename")
         }
         return f.absolutePath
+    }
+
+    /// На arm64 с инструкциями dotprod берём более быструю сборку.
+    private fun engineFile(): File {
+        val dir = applicationInfo.nativeLibraryDir
+        val fast = File(dir, "libstockfish_dp.so")
+        val dotprod = try { File("/proc/cpuinfo").readText().contains("asimddp") } catch (_: Exception) { false }
+        return if (fast.exists() && dotprod) fast else File(dir, "libstockfish.so")
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -58,7 +68,7 @@ class MainActivity : FlutterActivity() {
                 "start" -> {
                     try {
                         stopOne(id)
-                        val f = File(applicationInfo.nativeLibraryDir, "libstockfish.so")
+                        val f = engineFile()
                         val p = ProcessBuilder(f.absolutePath).redirectErrorStream(true).start()
                         procs[id] = p
                         writers[id] = OutputStreamWriter(p.outputStream)

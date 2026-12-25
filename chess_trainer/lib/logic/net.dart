@@ -3,15 +3,18 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'link.dart';
+
 /// Устойчивая сессия двух устройств по локальной сети.
 ///
 /// Сообщения нумеруются и хранятся, пока соперник не подтвердил получение.
 /// Если сокет оборвался, гость переподключается сам (хозяин продолжает слушать
 /// порт), а после рукопожатия недоставленные сообщения отправляются заново.
 /// Каждые 2 с идёт «пинг»; если 7 с тишины — соединение считается мёртвым.
-class NetSession {
+class NetSession implements GameLink {
   static const port = 4545;
 
+  @override
   final bool isHost;
   final String? hostAddr;
   final int listenPort;
@@ -36,7 +39,9 @@ class NetSession {
   void Function(Map<String, dynamic>)? _handler;
 
   /// Вызывается при смене состояния соединения.
+  @override
   void Function()? onChange;
+  @override
   bool connected = false;
   bool closed = false;
   DateTime _last = DateTime.now();
@@ -45,8 +50,10 @@ class NetSession {
   bool _reconnecting = false;
 
   /// Завершается, когда соперник подключился впервые.
+  @override
   Future<void> get firstConnected => _first.future;
 
+  @override
   set onMessage(void Function(Map<String, dynamic>)? h) {
     _handler = h;
     if (h != null) {
@@ -217,6 +224,7 @@ class NetSession {
 
   // ───── отправка ─────
 
+  @override
   void send(Map<String, dynamic> m) {
     if (closed) return;
     final q = ++_tx;
@@ -229,6 +237,7 @@ class NetSession {
   /// Для тестов: рвёт текущий сокет, как обрыв сети.
   void debugKill() => _s?.destroy();
 
+  @override
   Future<void> close() async {
     if (closed) return;
     final s = _s;
