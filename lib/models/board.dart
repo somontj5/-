@@ -93,6 +93,26 @@ class Board {
     return out;
   }
 
+  /// Путь ровно в [steps] шагов без разворота — для анимации фишки.
+  /// Короче, если игрок остановился на сундуке раньше. null — пути нет.
+  static List<int>? path(int from, int to, int steps) {
+    List<int>? walk(int node, int prev, int left) {
+      if (left == 0) return node == to ? [node] : null;
+      for (final next in links[node]) {
+        if (next == prev) continue;
+        final tail = walk(next, node, left - 1);
+        if (tail != null) return [node, ...tail];
+      }
+      return null;
+    }
+
+    for (var n = steps; n > 0; n--) {
+      final found = walk(from, -1, n);
+      if (found != null) return found;
+    }
+    return null;
+  }
+
   static int nearestCheckpoint(int from) {
     final visited = {from};
     var front = [from];

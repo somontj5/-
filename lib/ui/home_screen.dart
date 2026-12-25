@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_controller.dart';
 import '../theme.dart';
+import 'fx.dart';
 import 'games_screen.dart';
 import 'rules_screen.dart';
 import 'settings_screen.dart';
@@ -40,16 +41,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _start() async {
     final ctrl = context.read<AppController>();
     if (ctrl.match != null) {
-      final ok = await confirm(context, 'Начать заново?',
-          'Незаконченная партия будет удалена.',
-          ok: 'Начать');
+      final ok = await confirm(
+        context,
+        'Начать заново?',
+        'Незаконченная партия будет удалена.',
+        ok: 'Начать',
+      );
       if (!ok || !mounted) return;
     }
     final names = <String>[];
     for (var i = 0; i < _count; i++) {
-      names.add(_names[i].text.trim().isEmpty
-          ? 'Игрок ${i + 1}'
-          : _names[i].text.trim());
+      names.add(
+        _names[i].text.trim().isEmpty
+            ? 'Игрок ${i + 1}'
+            : _names[i].text.trim(),
+      );
     }
     if (names.toSet().length != names.length) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -66,15 +72,16 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final ctrl = context.watch<AppController>();
-    return Scaffold(
+    return GameScaffold(
       appBar: AppBar(
-        title: const Text('1234'),
         actions: [
           IconButton(
             tooltip: 'Правила',
             icon: const Icon(Icons.menu_book_outlined),
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const RulesScreen())),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RulesScreen()),
+            ),
           ),
         ],
       ),
@@ -82,6 +89,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const PopIn(child: _Logo()),
+            const SizedBox(height: 18),
             if (ctrl.match != null) ...[
               Panel(
                 color: Pal.accentSoft,
@@ -108,10 +117,9 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 4),
             Text(
               'Кто играет? Цвет закрепляется за номером места за столом.',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: Pal.inkSoft),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: Pal.inkSoft),
             ),
             const SizedBox(height: 14),
             Panel(
@@ -119,21 +127,27 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   const Expanded(child: Heading('Игроков', size: 18)),
                   IconButton.outlined(
-                    onPressed:
-                        _count > 2 ? () => setState(() => _count--) : null,
+                    onPressed: _count > 2
+                        ? () => setState(() => _count--)
+                        : null,
                     icon: const Icon(Icons.remove),
                   ),
                   SizedBox(
                     width: 44,
                     child: Center(
-                      child: Text('$_count',
-                          style: const TextStyle(
-                              fontSize: 24, fontWeight: FontWeight.w700)),
+                      child: Text(
+                        '$_count',
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                   IconButton.outlined(
-                    onPressed:
-                        _count < 6 ? () => setState(() => _count++) : null,
+                    onPressed: _count < 6
+                        ? () => setState(() => _count++)
+                        : null,
                     icon: const Icon(Icons.add),
                   ),
                 ],
@@ -141,38 +155,42 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 14),
             for (var i = 0; i < _count; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: Color(Pal.playerColors[i]),
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text('${i + 1}',
-                          style: const TextStyle(
+              Appear(
+                key: ValueKey('seat-$i'),
+                index: i,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          PlayerDot(color: Pal.playerColors[i], size: 40),
+                          Text(
+                            '${i + 1}',
+                            style: const TextStyle(
+                              fontFamily: titleFont,
                               color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 18)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: _names[i],
-                        textCapitalization: TextCapitalization.words,
-                        maxLength: 14,
-                        decoration: InputDecoration(
-                          hintText: 'Игрок ${i + 1}',
-                          counterText: '',
-                          isDense: true,
+                              fontSize: 18,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: _names[i],
+                          textCapitalization: TextCapitalization.words,
+                          maxLength: 14,
+                          decoration: InputDecoration(
+                            hintText: 'Игрок ${i + 1}',
+                            counterText: '',
+                            isDense: true,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             Panel(
@@ -202,9 +220,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const GamesScreen())),
+                      context,
+                      MaterialPageRoute(builder: (_) => const GamesScreen()),
+                    ),
                     icon: const Icon(Icons.casino_outlined),
                     label: Text('Игры (${ctrl.games.length})'),
                   ),
@@ -213,9 +231,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const SettingsScreen())),
+                      context,
+                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                    ),
                     icon: const Icon(Icons.tune),
                     label: const Text('Настройки'),
                   ),
@@ -225,6 +243,63 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Название игры: четыре разноцветные фишки с цифрами.
+class _Logo extends StatelessWidget {
+  const _Logo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < 4; i++)
+              Transform.rotate(
+                angle: i.isEven ? -0.12 : 0.12,
+                child: Container(
+                  width: 58,
+                  height: 62,
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Color(Pal.playerColors[i]),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.white, width: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: shade(Color(Pal.playerColors[i]), 0.5),
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    '${i + 1}',
+                    style: const TextStyle(
+                      fontFamily: titleFont,
+                      fontSize: 34,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'PARTY QUEST',
+          style: TextStyle(
+            fontFamily: titleFont,
+            fontSize: 26,
+            letterSpacing: 3,
+            color: Pal.gold,
+          ),
+        ),
+      ],
     );
   }
 }

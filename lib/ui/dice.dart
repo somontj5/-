@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_controller.dart';
 import '../theme.dart';
+import 'fx.dart';
 
 /// Кубики в приложении. Нужны тем, у кого нет настоящих: в настройках
 /// их можно выключить совсем или выбрать 1 или 2 кубика.
@@ -15,6 +18,7 @@ class DiceBox extends StatefulWidget {
 
 class _DiceBoxState extends State<DiceBox> {
   List<int> _values = [];
+  int _roll = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +37,9 @@ class _DiceBoxState extends State<DiceBox> {
               child: Wrap(
                 spacing: 10,
                 children: [
-                  for (final v in values) DiceFace(value: v),
+                  for (var i = 0; i < values.length; i++)
+                    RollingDice(
+                        key: ValueKey('$_roll-$i'), value: values[i]),
                   if (values.length > 1)
                     Padding(
                       padding: const EdgeInsets.only(left: 6),
@@ -46,13 +52,37 @@ class _DiceBoxState extends State<DiceBox> {
             ),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 46)),
-            onPressed: () => setState(() => _values = ctrl.rollDice(count)),
+            onPressed: () => setState(() {
+              _values = ctrl.rollDice(count);
+              _roll++;
+            }),
             child: Text(values.isEmpty ? 'Бросить' : 'Ещё раз'),
           ),
         ],
       ),
     );
   }
+}
+
+/// Кубик катится: крутится, меняя грани, и останавливается на [value].
+class RollingDice extends StatelessWidget {
+  const RollingDice({super.key, required this.value, this.size = 52});
+  final int value;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: noMotion(context) ? 1 : 0, end: 1),
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeOutCubic,
+        builder: (_, t, __) => Transform.rotate(
+          angle: (1 - t) * 4 * pi,
+          child: DiceFace(
+            value: t > 0.85 ? value : 1 + ((t * 17).floor() + value) % 6,
+            size: size,
+          ),
+        ),
+      );
 }
 
 /// Грань кубика, нарисованная точками.
@@ -89,9 +119,11 @@ class DiceFace extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: Pal.paper,
-        borderRadius: BorderRadius.circular(size * 0.2),
-        border: Border.all(color: Pal.ink, width: 1.5),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(size * 0.22),
+        boxShadow: const [
+          BoxShadow(color: Color(0xFF9C90C9), offset: Offset(0, 3)),
+        ],
       ),
       child: Stack(
         children: [
@@ -103,7 +135,7 @@ class DiceFace extends StatelessWidget {
                 width: size * 0.14,
                 height: size * 0.14,
                 decoration: const BoxDecoration(
-                    color: Pal.ink, shape: BoxShape.circle),
+                    color: Pal.dark, shape: BoxShape.circle),
               ),
             ),
         ],

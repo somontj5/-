@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../state/app_controller.dart';
 import '../theme.dart';
+import 'fx.dart';
 import 'games_screen.dart';
 import 'phases.dart';
 import 'player_sheet.dart';
@@ -38,7 +39,7 @@ class MatchScreen extends StatelessWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) ctrl.leaveToMenu();
       },
-      child: Scaffold(
+      child: GameScaffold(
         appBar: AppBar(
           titleSpacing: 16,
           title: Row(
@@ -90,7 +91,19 @@ class MatchScreen extends StatelessWidget {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 560),
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
+                        duration: Duration(
+                            milliseconds: noMotion(context) ? 0 : 350),
+                        switchInCurve: Curves.easeOutCubic,
+                        transitionBuilder: (child, a) => FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: Tween(
+                                    begin: const Offset(0.12, 0),
+                                    end: Offset.zero)
+                                .animate(a),
+                            child: child,
+                          ),
+                        ),
                         child: KeyedSubtree(
                           key: ValueKey(m.phase),
                           child: PhaseBody(match: m),
@@ -227,8 +240,8 @@ class _Scoreboard extends StatelessWidget {
         match.phase == Phase.results;
 
     return Container(
-      color: Pal.paperDark,
-      height: 100,
+      color: const Color(0x40000000),
+      height: 108,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -241,6 +254,12 @@ class _Scoreboard extends StatelessWidget {
             width: 132,
             child: Panel(
               padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+              borderColor: Color(p.color),
+              borderWidth: match.digital &&
+                      match.phase == Phase.board &&
+                      p.id == match.current.id
+                  ? 4
+                  : 2,
               onTap: () => showPlayerSheet(context, p.id),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -264,9 +283,11 @@ class _Scoreboard extends StatelessWidget {
                   Hearts(lives: p.lives, max: settings.maxLives, size: 15),
                   Row(
                     children: [
-                      Text('${p.points}',
+                      CountUp(p.points,
                           style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w700)),
+                              fontFamily: titleFont,
+                              fontSize: 18,
+                              color: Pal.gold)),
                       const Text(' оч.',
                           style: TextStyle(fontSize: 12, color: Pal.inkSoft)),
                       const Spacer(),

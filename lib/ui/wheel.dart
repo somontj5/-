@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
@@ -29,7 +30,11 @@ class FortuneWheelState extends State<FortuneWheel>
   final _rng = Random();
   double _from = 0;
   double _to = 0;
-  double _angle = 0;
+  double _rest = 0;
+
+  double get _angle => _c.isAnimating
+      ? _from + (_to - _from) * Curves.easeOutQuart.transform(_c.value)
+      : _rest;
   bool spinning = false;
   int? _picked;
 
@@ -38,14 +43,10 @@ class FortuneWheelState extends State<FortuneWheel>
     super.initState();
     _c = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 5200))
-      ..addListener(() {
-        setState(() {
-          _angle = _from + (_to - _from) * Curves.easeOutQuart.transform(_c.value);
-        });
-      })
       ..addStatusListener((s) {
         if (s == AnimationStatus.completed) {
           spinning = false;
+          _rest = _to;
           final i = _picked;
           if (i != null && i < widget.games.length) {
             widget.onResult(widget.games[i]);
@@ -59,7 +60,7 @@ class FortuneWheelState extends State<FortuneWheel>
   void didUpdateWidget(covariant FortuneWheel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!spinning && oldWidget.games.length != widget.games.length) {
-      _angle = 0;
+      _rest = 0;
       _picked = null;
     }
   }
@@ -117,13 +118,43 @@ class FortuneWheelState extends State<FortuneWheel>
                   height: size,
                   child: GestureDetector(
                     onTap: widget.enabled ? spin : null,
-                    child: CustomPaint(
-                      painter: _WheelPainter(games, _angle),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        AnimatedBuilder(
+                          animation: _c,
+                          builder: (_, disc) =>
+                              Transform.rotate(angle: _angle, child: disc),
+                          child: RepaintBoundary(
+                            child: CustomPaint(
+                                painter: _WheelPainter([...games])),
+                          ),
+                        ),
+                        const RepaintBoundary(
+                            child: CustomPaint(painter: _RimPainter())),
+                      ],
                     ),
                   ),
                 ),
               ),
-              const Positioned(top: 0, child: _Pointer()),
+              Positioned(
+                top: 0,
+                // указатель щёлкает по секторам
+                child: AnimatedBuilder(
+                  animation: _c,
+                  child: const _Pointer(),
+                  builder: (_, child) {
+                    final ticks = _angle / (2 * pi / max(1, games.length));
+                    return Transform.rotate(
+                      alignment: Alignment.topCenter,
+                      angle: _c.isAnimating
+                          ? (ticks - ticks.floor()) * 0.35
+                          : 0,
+                      child: child,
+                    );
+                  },
+                ),
+              ),
             ],
           ),
         ),
@@ -147,11 +178,11 @@ class _PointerPainter extends CustomPainter {
       ..lineTo(size.width, 0)
       ..lineTo(size.width / 2, size.height)
       ..close();
-    canvas.drawPath(path, Paint()..color = Pal.accent);
+    canvas.drawPath(path, Paint()..color = Pal.gold);
     canvas.drawPath(
         path,
         Paint()
-          ..color = Pal.ink
+          ..color = Colors.white
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.5
           ..strokeJoin = StrokeJoin.round);
@@ -162,15 +193,16 @@ class _PointerPainter extends CustomPainter {
 }
 
 class _WheelPainter extends CustomPainter {
-  _WheelPainter(this.games, this.angle);
+  _WheelPainter(this.games);
   final List<MiniGame> games;
-  final double angle;
 
   static const _fills = [
-    Color(0xFFFFFFFF),
-    Color(0xFFE3ECF5),
-    Color(0xFFF4EAD2),
-    Color(0xFFE1F0E7),
+    Color(0xFFE5484D),
+    Color(0xFF3B82F6),
+    Color(0xFF1F9150),
+    Color(0xFFC77B00),
+    Color(0xFF9B5DE5),
+    Color(0xFF0E8C88),
   ];
 
   @override
@@ -179,113 +211,86 @@ class _WheelPainter extends CustomPainter {
     final r = size.width / 2 - 4;
     final rect = Rect.fromCircle(center: center, radius: r);
     final n = games.length;
-
-
-    if (n == 0) {
-      canvas.drawCircle(center, r, Paint()..color = Pal.paperLight);
-      canvas.drawCircle(
-          center,
-          r,
-          Paint()
-            ..color = Pal.ink
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3);
-      final tp = TextPainter(
-        text: const TextSpan(
-            text: 'Нет игр',
-            style: TextStyle(fontSize: 22, color: Pal.ink)),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
-      return;
-    }
+    if (n == 0) return;
 
     final slice = 2 * pi / n;
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(angle);
-    canvas.translate(-center.dx, -center.dy);
-
     for (var i = 0; i < n; i++) {
       final start = -pi / 2 + i * slice;
-      final fill = Paint()..color = _fills[i % _fills.length];
-      if (n > 1 && n.isOdd && i == n - 1) {
-        fill.color = const Color(0xFFF6E3E0);
-      }
-      canvas.drawArc(rect, start, slice, true, fill);
+      // последний сектор не должен совпасть по цвету с первым
+      final color = i == n - 1 && n % _fills.length == 1
+          ? _fills[2]
+          : _fills[i % _fills.length];
+      canvas.drawArc(rect, start, slice, true, Paint()..color = color);
       canvas.drawArc(
           rect,
           start,
           slice,
           true,
           Paint()
-            ..color = Pal.line
+            ..color = const Color(0x80FFFFFF)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..strokeJoin = StrokeJoin.round);
+            ..strokeWidth = 2);
 
       // подпись вдоль радиуса
       canvas.save();
       canvas.translate(center.dx, center.dy);
       canvas.rotate(start + slice / 2);
-      final maxW = r * 0.66;
-      final fontSize = n > 10 ? 12.0 : (n > 7 ? 14.0 : 16.0);
+      final fontSize = n > 10 ? 12.0 : (n > 7 ? 13.0 : 15.0);
       final tp = TextPainter(
         text: TextSpan(
           text: games[i].name,
           style: TextStyle(
             fontSize: fontSize,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 0.4,
-            color: Pal.ink,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
           ),
         ),
         maxLines: 2,
         ellipsis: '…',
         textAlign: TextAlign.right,
         textDirection: TextDirection.ltr,
-      )..layout(maxWidth: maxW);
-      tp.paint(canvas, Offset(r - 14 - tp.width, -tp.height / 2));
+      )..layout(maxWidth: r * 0.66);
+      tp.paint(canvas, Offset(r - 16 - tp.width, -tp.height / 2));
+      tp.dispose();
       canvas.restore();
     }
-    canvas.restore();
-
-    // обод и ступица не вращаются
-    canvas.drawCircle(
-        center,
-        r,
-        Paint()
-          ..color = Pal.ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4);
-    canvas.drawCircle(
-        center,
-        r - 7,
-        Paint()
-          ..color = Pal.ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1);
-    canvas.drawCircle(center, 22, Paint()..color = Pal.paperLight);
-    canvas.drawCircle(
-        center,
-        22,
-        Paint()
-          ..color = Pal.ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3);
-    final star = TextPainter(
-      text: const TextSpan(
-          text: 'Крути',
-          style: TextStyle(
-                fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-              color: Pal.accent)),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    star.paint(canvas, center - Offset(star.width / 2, star.height / 2));
   }
 
   @override
-  bool shouldRepaint(covariant _WheelPainter old) =>
-      old.angle != angle || old.games != games || old.games.length != games.length;
+  bool shouldRepaint(covariant _WheelPainter old) => !listEquals(old.games, games);
+}
+
+/// Неподвижные обод с лампочками и ступица.
+class _RimPainter extends CustomPainter {
+  const _RimPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final r = size.width / 2 - 5;
+    Paint ring(Color c, double w) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w;
+    canvas.drawCircle(center, r, ring(Pal.gold, 10));
+    final lamp = Paint()..color = Colors.white;
+    for (var i = 0; i < 20; i++) {
+      final a = i * pi / 10;
+      canvas.drawCircle(center + Offset(cos(a), sin(a)) * r, 2.6, lamp);
+    }
+    canvas.drawCircle(center, 28, Paint()..color = Pal.gold);
+    canvas.drawCircle(center, 28, ring(Colors.white, 3));
+    final label = TextPainter(
+      text: const TextSpan(
+          text: 'Крути',
+          style: TextStyle(
+              fontFamily: titleFont, fontSize: 11, color: Pal.dark)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    label.paint(canvas, center - Offset(label.width / 2, label.height / 2));
+    label.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_RimPainter old) => false;
 }

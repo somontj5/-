@@ -138,6 +138,10 @@ void main() {
     t.view.physicalSize = const Size(320, 640);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
+    // пульсация подсветки бесконечна, pumpAndSettle её не дождётся
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final c = await make(players: 6);
     for (final p in c.match!.players) {
       p.cards = [...CardType.values];
@@ -151,6 +155,53 @@ void main() {
     await t.tap(target);
     await t.pumpAndSettle();
     expect(c.match!.moved, true);
+    expect(t.takeException(), isNull);
+  });
+
+  test('путь фишки: по соседним клеткам, ровно в число шагов', () {
+    for (final to in Board.reachable(Board.start, 5)) {
+      final path = Board.path(Board.start, to, 5)!;
+      expect(path.length, 6);
+      expect(path.last, to);
+      for (var i = 1; i < path.length; i++) {
+        expect(Board.links[path[i - 1]], contains(path[i]));
+      }
+    }
+  });
+
+  testWidgets('с анимациями: ход, колесо и победа без ошибок', (t) async {
+    t.view.physicalSize = const Size(360, 720);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final c = await make();
+    await t.pumpWidget(
+        ChangeNotifierProvider.value(value: c, child: const HelperApp()));
+    Future<void> run() async {
+      for (var i = 0; i < 30; i++) {
+        await t.pump(const Duration(milliseconds: 250));
+      }
+    }
+
+    await t.tap(find.text('Бросить кубик'));
+    await run();
+    c.moveTo(c.moveTargets.first);
+    await run();
+    // подсветка остановилась, когда ходить некуда
+    expect(t.binding.hasScheduledFrame, false);
+
+    c.match!.phase = Phase.wheel;
+    c.match!.waterId = c.match!.order.last;
+    c.updateSettings((_) {});
+    await run();
+    await t.ensureVisible(find.text('Крутить колесо'));
+    await t.pump();
+    await t.tap(find.text('Крутить колесо'));
+    await run();
+    expect(find.text('Играем'), findsOneWidget);
+
+    c.finishMatchNow();
+    await run();
+    expect(find.text('Победитель'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

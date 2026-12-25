@@ -6,6 +6,7 @@ import '../state/app_controller.dart';
 import '../theme.dart';
 import 'board_phase.dart';
 import 'dice.dart';
+import 'fx.dart';
 import 'player_sheet.dart';
 import 'wheel.dart';
 
@@ -15,16 +16,17 @@ class PhaseBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (match.phase) {
-        Phase.order => _OrderPhase(match: match),
-        Phase.board => match.digital
-            ? DigitalBoardPhase(match: match)
-            : _BoardPhase(match: match),
-        Phase.wheel => _WheelPhase(match: match),
-        Phase.play => _PlayPhase(match: match),
-        Phase.results => _ResultsPhase(match: match),
-        Phase.summary => _SummaryPhase(match: match),
-        Phase.finished => _FinishedPhase(match: match),
-      };
+    Phase.order => _OrderPhase(match: match),
+    Phase.board =>
+      match.digital
+          ? DigitalBoardPhase(match: match)
+          : _BoardPhase(match: match),
+    Phase.wheel => _WheelPhase(match: match),
+    Phase.play => _PlayPhase(match: match),
+    Phase.results => _ResultsPhase(match: match),
+    Phase.summary => _SummaryPhase(match: match),
+    Phase.finished => _FinishedPhase(match: match),
+  };
 }
 
 // ------------------------------------------------------------------- порядок
@@ -46,15 +48,14 @@ class _OrderPhase extends StatelessWidget {
         Text(
           match.digital
               ? 'Нажмите кнопку, чтобы бросить за всех, или перетащите '
-                  'игроков в нужном порядке.'
+                    'игроков в нужном порядке.'
               : showDice
               ? 'Бросьте настоящие кубики и перетащите игроков в нужном '
-                  'порядке, либо нажмите кнопку и приложение бросит за всех.'
+                    'порядке, либо нажмите кнопку и приложение бросит за всех.'
               : 'Перетащите игроков в нужном порядке.',
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
-              ?.copyWith(color: Pal.inkSoft),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: Pal.inkSoft),
         ),
         const SizedBox(height: 12),
         ReorderableListView(
@@ -74,35 +75,51 @@ class _OrderPhase extends StatelessWidget {
                 key: ValueKey(match.order[i]),
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Panel(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                   child: Row(
                     children: [
                       SizedBox(
                         width: 28,
-                        child: Text('${i + 1}',
-                            style: const TextStyle(
-                                fontSize: 20, fontWeight: FontWeight.w700)),
+                        child: Text(
+                          '${i + 1}',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
                       PlayerDot(color: match.byId(match.order[i]).color),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text(match.byId(match.order[i]).name,
-                            style: const TextStyle(
-                                fontSize: 17, fontWeight: FontWeight.w600)),
+                        child: Text(
+                          match.byId(match.order[i]).name,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                       if (rolled)
                         Padding(
                           padding: const EdgeInsets.only(right: 10),
-                          child: Text('${ctrl.orderRolls[match.order[i]] ?? '-'}',
-                              style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: Pal.accent)),
+                          child: Text(
+                            '${ctrl.orderRolls[match.order[i]] ?? '-'}',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: Pal.accent,
+                            ),
+                          ),
                         ),
                       ReorderableDragStartListener(
                         index: i,
-                        child: const Icon(Icons.drag_handle, color: Pal.inkSoft),
+                        child: const Icon(
+                          Icons.drag_handle,
+                          color: Pal.inkSoft,
+                        ),
                       ),
                     ],
                   ),
@@ -165,10 +182,9 @@ class _BoardPhaseState extends State<_BoardPhase> {
         Text(
           'Выберите игрока, потом нажмите на клетку, на которую он попал. '
           'Действие применится сразу.',
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
-              ?.copyWith(color: Pal.inkSoft),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: Pal.inkSoft),
         ),
         const SizedBox(height: 12),
         Wrap(
@@ -180,18 +196,26 @@ class _BoardPhaseState extends State<_BoardPhase> {
                 selected: p.id == _selected,
                 showCheckmark: false,
                 avatar: PlayerDot(color: p.color, size: 16),
-                label: Text(p.name,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600)),
+                label: Text(
+                  p.name,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 selectedColor: Pal.accentSoft,
                 backgroundColor: Pal.paperLight,
                 side: BorderSide(
-                    color: p.id == _selected ? Pal.accent : Pal.line,
-                    width: p.id == _selected ? 2 : 1),
+                  color: p.id == _selected ? Pal.accent : Pal.line,
+                  width: p.id == _selected ? 2 : 1,
+                ),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 10,
+                ),
                 onSelected: (_) => setState(() => _selected = p.id),
               ),
           ],
@@ -201,8 +225,10 @@ class _BoardPhaseState extends State<_BoardPhase> {
           const Panel(
             color: Pal.paperDark,
             borderColor: Pal.paperDark,
-            child: Text('Сначала выберите игрока.',
-                style: TextStyle(color: Pal.inkSoft)),
+            child: Text(
+              'Сначала выберите игрока.',
+              style: TextStyle(color: Pal.inkSoft),
+            ),
           )
         else
           Panel(
@@ -214,9 +240,13 @@ class _BoardPhaseState extends State<_BoardPhase> {
                     PlayerDot(color: selected.color, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(selected.name,
-                          style: const TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w700)),
+                      child: Text(
+                        selected.name,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                     TextButton(
                       onPressed: () => showPlayerSheet(context, selected.id),
@@ -269,9 +299,12 @@ class _BoardPhaseState extends State<_BoardPhase> {
               TileButton(
                 type: t,
                 chestCost: s.chestCost,
-                enabled: selected != null &&
+                enabled:
+                    selected != null &&
                     (t != TileType.chest || ctrl.canOpenChest(selected)),
-                onTap: selected == null ? null : () => ctrl.applyTile(selected, t),
+                onTap: selected == null
+                    ? null
+                    : () => ctrl.applyTile(selected, t),
               ),
           ],
         ),
@@ -284,17 +317,16 @@ class _BoardPhaseState extends State<_BoardPhase> {
               style: const TextStyle(color: Pal.inkSoft, fontSize: 13),
             ),
           ),
-        if (s.showDice) ...[
-          const SizedBox(height: 16),
-          const DiceBox(),
-        ],
+        if (s.showDice) ...[const SizedBox(height: 16), const DiceBox()],
         const SizedBox(height: 20),
         const Divider(),
         const SizedBox(height: 10),
         const Heading('Кто сходил последним', size: 16),
         const SizedBox(height: 2),
-        const Text('Он будет «водой» в следующей игре.',
-            style: TextStyle(color: Pal.inkSoft, fontSize: 13)),
+        const Text(
+          'Он будет «водой» в следующей игре.',
+          style: TextStyle(color: Pal.inkSoft, fontSize: 13),
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -305,16 +337,22 @@ class _BoardPhaseState extends State<_BoardPhase> {
                 selected: p.id == m.waterId,
                 showCheckmark: false,
                 avatar: PlayerDot(color: p.color, size: 16),
-                label: Text(p.name,
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w600)),
+                label: Text(
+                  p.name,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 selectedColor: Pal.accentSoft,
                 backgroundColor: Pal.paperLight,
                 side: BorderSide(
-                    color: p.id == m.waterId ? Pal.accent : Pal.line,
-                    width: p.id == m.waterId ? 2 : 1),
+                  color: p.id == m.waterId ? Pal.accent : Pal.line,
+                  width: p.id == m.waterId ? 2 : 1,
+                ),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 onSelected: (_) => ctrl.reassignWater(p.id),
               ),
           ],
@@ -323,9 +361,11 @@ class _BoardPhaseState extends State<_BoardPhase> {
         FilledButton.icon(
           onPressed: m.waterId == null ? null : ctrl.endBoard,
           icon: const Icon(Icons.casino_outlined),
-          label: Text(m.waterId == null
-              ? 'Выберите, кто сходил последним'
-              : 'Все сходили, к колесу'),
+          label: Text(
+            m.waterId == null
+                ? 'Выберите, кто сходил последним'
+                : 'Все сходили, к колесу',
+          ),
         ),
       ],
     );
@@ -333,8 +373,11 @@ class _BoardPhaseState extends State<_BoardPhase> {
 }
 
 /// Диалог выбора одного игрока.
-Future<String?> pickPlayer(BuildContext context, List<Player> players,
-    {required String title}) {
+Future<String?> pickPlayer(
+  BuildContext context,
+  List<Player> players, {
+  required String title,
+}) {
   return showDialog<String>(
     context: context,
     builder: (ctx) => SimpleDialog(
@@ -343,11 +386,13 @@ Future<String?> pickPlayer(BuildContext context, List<Player> players,
         for (final p in players)
           SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, p.id),
-            child: Row(children: [
-              PlayerDot(color: p.color),
-              const SizedBox(width: 10),
-              Text(p.name, style: const TextStyle(fontSize: 17)),
-            ]),
+            child: Row(
+              children: [
+                PlayerDot(color: p.color),
+                const SizedBox(width: 10),
+                Text(p.name, style: const TextStyle(fontSize: 17)),
+              ],
+            ),
           ),
       ],
     ),
@@ -376,8 +421,7 @@ class _MiniStat extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(label,
-              style: const TextStyle(color: Pal.inkSoft, fontSize: 13)),
+          Text(label, style: const TextStyle(color: Pal.inkSoft, fontSize: 13)),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -386,9 +430,13 @@ class _MiniStat extends StatelessWidget {
                 onPressed: onMinus,
                 icon: const Icon(Icons.remove),
               ),
-              Text(value,
-                  style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w700)),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               IconButton(
                 visualDensity: VisualDensity.compact,
                 onPressed: onPlus,
@@ -421,31 +469,35 @@ class TileButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final (Color fg, Color bg, Widget icon, String label) = switch (type) {
       TileType.plus1 || TileType.plus2 => (
-          Pal.good,
-          Pal.goodSoft,
-          Text('+${type.pointsDelta}',
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-          'очки'
+        Pal.good,
+        Pal.goodSoft,
+        Text(
+          '+${type.pointsDelta}',
+          style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
         ),
+        'очки',
+      ),
       TileType.minus1 || TileType.minus2 => (
-          Pal.danger,
-          Pal.dangerSoft,
-          Text('−${type.pointsDelta.abs()}',
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-          'очки'
+        Pal.danger,
+        Pal.dangerSoft,
+        Text(
+          '−${type.pointsDelta.abs()}',
+          style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
         ),
+        'очки',
+      ),
       TileType.damage => (
-          Pal.danger,
-          Pal.dangerSoft,
-          const Icon(Icons.heart_broken, size: 30),
-          'урон −1 жизнь'
-        ),
+        Pal.danger,
+        Pal.dangerSoft,
+        const Icon(Icons.heart_broken, size: 30),
+        'урон −1 жизнь',
+      ),
       TileType.chest => (
-          Pal.gold,
-          const Color(0xFFF6EBD3),
-          const Icon(Icons.inventory_2_outlined, size: 30),
-          'сундук −$chestCost'
-        ),
+        Pal.gold,
+        Pal.goldSoft,
+        const Icon(Icons.inventory_2_outlined, size: 30),
+        'сундук −$chestCost',
+      ),
     };
     final on = enabled && onTap != null;
     return Opacity(
@@ -465,9 +517,13 @@ class TileButton extends StatelessWidget {
                 children: [
                   icon,
                   const SizedBox(height: 2),
-                  Text(label,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w600)),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -508,8 +564,9 @@ class _WheelPhaseState extends State<_WheelPhase> {
             const Heading('Мало игр', size: 20),
             const SizedBox(height: 6),
             const Text(
-                'Для колеса нужно хотя бы 2 включённые игры. Добавьте игры '
-                'через меню «Список игр».'),
+              'Для колеса нужно хотя бы 2 включённые игры. Добавьте игры '
+              'через меню «Список игр».',
+            ),
             if (games.length == 1) ...[
               const SizedBox(height: 12),
               FilledButton(
@@ -533,12 +590,17 @@ class _WheelPhaseState extends State<_WheelPhase> {
                 const Icon(Icons.water_drop_outlined, color: Pal.accent),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text.rich(TextSpan(children: [
-                    const TextSpan(text: '«Вода»: '),
+                  child: Text.rich(
                     TextSpan(
-                        text: water.name,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                  ])),
+                      children: [
+                        const TextSpan(text: '«Вода»: '),
+                        TextSpan(
+                          text: water.name,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 TextButton(
                   onPressed: _spinning ? null : () => _chooseWater(context),
@@ -570,7 +632,9 @@ class _WheelPhaseState extends State<_WheelPhase> {
             label: Text(_spinning ? 'Крутится…' : 'Крутить колесо'),
           )
         else ...[
-          GameCard(game: _picked!, water: water),
+          PopIn(
+            child: GameCard(game: _picked!, water: water),
+          ),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: () => ctrl.confirmGame(_picked!.id),
@@ -585,7 +649,8 @@ class _WheelPhaseState extends State<_WheelPhase> {
                 _spinning = true;
               });
               WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => _wheel.currentState?.spin());
+                (_) => _wheel.currentState?.spin(),
+              );
             },
             child: const Text('Крутить заново'),
           ),
@@ -596,8 +661,11 @@ class _WheelPhaseState extends State<_WheelPhase> {
 
   Future<void> _chooseWater(BuildContext context) async {
     final ctrl = context.read<AppController>();
-    final id = await pickPlayer(context, widget.match.players,
-        title: 'Кто «вода»');
+    final id = await pickPlayer(
+      context,
+      widget.match.players,
+      title: 'Кто «вода»',
+    );
     if (id != null) ctrl.reassignWater(id);
   }
 }
@@ -616,13 +684,19 @@ class GameCard extends StatelessWidget {
           Heading(game.name, size: 22),
           if (game.waterRole.isNotEmpty && water != null) ...[
             const SizedBox(height: 4),
-            Text('${game.waterRole}: ${water!.name}',
-                style: const TextStyle(
-                    color: Pal.accent, fontWeight: FontWeight.w700)),
+            Text(
+              '${game.waterRole}: ${water!.name}',
+              style: const TextStyle(
+                color: Pal.accent,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ] else if (game.waterRole.isEmpty && water != null) ...[
             const SizedBox(height: 4),
-            const Text('Особой роли нет, «вода» играет как все.',
-                style: TextStyle(color: Pal.inkSoft, fontSize: 13)),
+            const Text(
+              'Особой роли нет, «вода» играет как все.',
+              style: TextStyle(color: Pal.inkSoft, fontSize: 13),
+            ),
           ],
           const SizedBox(height: 8),
           Text(game.rules.isEmpty ? 'Правила не заполнены.' : game.rules),
@@ -699,10 +773,9 @@ class _ResultsPhaseState extends State<_ResultsPhase> {
           'Нажимайте на игроков по порядку, начиная с победителя. '
           'Ошиблись: нажмите на игрока в таблице, он и все после него '
           'вернутся в список.',
-          style: Theme.of(context)
-              .textTheme
-              .bodyMedium
-              ?.copyWith(color: Pal.inkSoft),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: Pal.inkSoft),
         ),
         const SizedBox(height: 12),
         for (var i = 0; i < n; i++) _slot(i, ranking, settings, m),
@@ -719,11 +792,16 @@ class _ResultsPhaseState extends State<_ResultsPhase> {
                   backgroundColor: Pal.paperLight,
                   side: const BorderSide(color: Pal.line),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   avatar: PlayerDot(color: p.color, size: 16),
-                  label: Text(p.name,
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w600)),
+                  label: Text(
+                    p.name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   onPressed: () => setState(() => _ranking.add(p.id)),
                 ),
             ],
@@ -757,31 +835,44 @@ class _ResultsPhaseState extends State<_ResultsPhase> {
           children: [
             SizedBox(
               width: 34,
-              child: Text('${i + 1}',
-                  style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: filled ? Pal.ink : Pal.inkSoft)),
+              child: Text(
+                '${i + 1}',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: filled ? Pal.ink : Pal.inkSoft,
+                ),
+              ),
             ),
             if (p != null) ...[
               PlayerDot(color: p.color),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(p.name,
-                    style: const TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w600)),
+                child: Text(
+                  p.name,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ] else
               const Expanded(
-                  child: Text('—', style: TextStyle(color: Pal.inkSoft))),
+                child: Text('—', style: TextStyle(color: Pal.inkSoft)),
+              ),
             if (isLast && m.players.length > 1)
               const Padding(
                 padding: EdgeInsets.only(right: 8),
                 child: Icon(Icons.heart_broken, color: Pal.danger, size: 20),
               ),
-            Text('+$pts',
-                style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w700, color: Pal.good)),
+            Text(
+              '+$pts',
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Pal.good,
+              ),
+            ),
           ],
         ),
       ),
@@ -812,55 +903,69 @@ class _SummaryPhase extends StatelessWidget {
           child: Column(
             children: [
               for (final r in lines)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 28,
-                        child: Text('${r.place}',
+                Appear(
+                  index: r.place,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 28,
+                          child: Text(
+                            '${r.place}',
                             style: const TextStyle(
-                                fontSize: 20, fontWeight: FontWeight.w700)),
-                      ),
-                      PlayerDot(color: m.byId(r.playerId).color, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(m.byId(r.playerId).name)),
-                      Text('+${r.points}',
-                          style: const TextStyle(
-                              fontSize: 17,
+                              fontSize: 20,
                               fontWeight: FontWeight.w700,
-                              color: Pal.good)),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 44,
-                        child: Text('= ${m.byId(r.playerId).points}',
+                            ),
+                          ),
+                        ),
+                        PlayerDot(color: m.byId(r.playerId).color, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(m.byId(r.playerId).name)),
+                        CountUp(
+                          r.points,
+                          prefix: '+',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: Pal.good,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 44,
+                          child: Text(
+                            '= ${m.byId(r.playerId).points}',
                             textAlign: TextAlign.right,
-                            style: const TextStyle(color: Pal.inkSoft)),
-                      ),
-                    ],
+                            style: const TextStyle(color: Pal.inkSoft),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
             ],
           ),
         ),
         if (lines.length > 1) ...[
-        const SizedBox(height: 12),
-        Panel(
-          color: Pal.dangerSoft,
-          borderColor: Pal.dangerSoft,
-          child: Row(
-            children: [
-              const Icon(Icons.heart_broken, color: Pal.danger),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
+          const SizedBox(height: 12),
+          Panel(
+            color: Pal.dangerSoft,
+            borderColor: Pal.dangerSoft,
+            child: Row(
+              children: [
+                const Icon(Icons.heart_broken, color: Pal.danger),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
                     '${m.byId(lines.last.playerId).name} занял последнее '
                     'место: минус жизнь (щит спасает). Если нужно поправить, '
-                    'жизни меняются кнопками + и − в карточке игрока.'),
-              ),
-            ],
+                    'жизни меняются кнопками + и − в карточке игрока.',
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
         ],
         if (takers.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -872,20 +977,27 @@ class _SummaryPhase extends StatelessWidget {
                 const Icon(Icons.style_outlined, color: Pal.accent),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text.rich(TextSpan(children: [
+                  child: Text.rich(
                     TextSpan(
-                        text: m.digital
-                            ? 'Получили по карточке: '
-                            : 'Берут карточку из колоды: '),
-                    TextSpan(
-                        text: takers.map((p) => p.name).join(', '),
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    TextSpan(
-                        text: m.digital
-                            ? '. Разыграть можно в свой ход.'
-                            : '. Действие карточки приложение не считает, жизни '
-                                'правятся кнопками + и −.'),
-                  ])),
+                      children: [
+                        TextSpan(
+                          text: m.digital
+                              ? 'Получили по карточке: '
+                              : 'Берут карточку из колоды: ',
+                        ),
+                        TextSpan(
+                          text: takers.map((p) => p.name).join(', '),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        TextSpan(
+                          text: m.digital
+                              ? '. Разыграть можно в свой ход.'
+                              : '. Действие карточки приложение не считает, жизни '
+                                    'правятся кнопками + и −.',
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -913,82 +1025,105 @@ class _FinishedPhase extends StatelessWidget {
     final ctrl = context.read<AppController>();
     final winner = match.byId(match.winnerId!);
     final table = ctrl.standings();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Panel(
-          color: const Color(0xFFF6EBD3),
-          borderColor: const Color(0xFFF6EBD3),
-          padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
-          child: Column(
-            children: [
-              const Icon(Icons.emoji_events, size: 52, color: Pal.gold),
-              const SizedBox(height: 6),
-              const Text('Победитель',
-                  style: TextStyle(color: Pal.gold, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(winner.name,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 34, fontWeight: FontWeight.w800)),
-              Text('Сундуков: ${winner.chests}',
-                  style: const TextStyle(fontSize: 16)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Heading('Итоговая таблица', size: 17),
-        const SizedBox(height: 6),
-        Panel(
-          child: Column(
-            children: [
-              for (var i = 0; i < table.length; i++)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 28,
-                        child: Text('${i + 1}',
-                            style: const TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w700)),
-                      ),
-                      PlayerDot(color: table[i].color, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(table[i].name)),
-                      const Icon(Icons.inventory_2_outlined,
-                          size: 16, color: Pal.gold),
-                      Text(' ${table[i].chests}   ',
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text('${table[i].points} оч.',
-                          style: const TextStyle(color: Pal.inkSoft)),
-                    ],
+    return Confetti(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Panel(
+            color: Pal.goldSoft,
+            borderColor: Pal.gold,
+            padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+            child: Column(
+              children: [
+                const PopIn(
+                  child: Icon(Icons.emoji_events, size: 72, color: Pal.gold),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Победитель',
+                  style: TextStyle(
+                    color: Pal.gold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  winner.name,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontFamily: titleFont, fontSize: 34),
+                ),
+                Text(
+                  'Сундуков: ${winner.chests}',
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 18),
-        FilledButton.icon(
-          onPressed: () {
-            ctrl.startMatch([
-              for (final p in match.players) (name: p.name, color: p.color)
-            ], digital: match.digital);
-          },
-          icon: const Icon(Icons.replay),
-          label: const Text('Реванш с теми же'),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: ctrl.abandonMatch,
-          child: const Text('В главное меню'),
-        ),
-        if (ctrl.canUndo)
-          TextButton(
-            onPressed: ctrl.undo,
-            child: const Text('Отменить последнее действие'),
+          const SizedBox(height: 16),
+          const Heading('Итоговая таблица', size: 17),
+          const SizedBox(height: 6),
+          Panel(
+            child: Column(
+              children: [
+                for (var i = 0; i < table.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 28,
+                          child: Text(
+                            '${i + 1}',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        PlayerDot(color: table[i].color, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(table[i].name)),
+                        const Icon(
+                          Icons.inventory_2_outlined,
+                          size: 16,
+                          color: Pal.gold,
+                        ),
+                        Text(
+                          ' ${table[i].chests}   ',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          '${table[i].points} оч.',
+                          style: const TextStyle(color: Pal.inkSoft),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
-      ],
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: () {
+              ctrl.startMatch([
+                for (final p in match.players) (name: p.name, color: p.color),
+              ], digital: match.digital);
+            },
+            icon: const Icon(Icons.replay),
+            label: const Text('Реванш с теми же'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: ctrl.abandonMatch,
+            child: const Text('В главное меню'),
+          ),
+          if (ctrl.canUndo)
+            TextButton(
+              onPressed: ctrl.undo,
+              child: const Text('Отменить последнее действие'),
+            ),
+        ],
+      ),
     );
   }
 }

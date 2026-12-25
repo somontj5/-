@@ -16,7 +16,7 @@ class RulesScreen extends StatelessWidget {
       for (var i = 0; i < 4; i++) '${i + 1} место: ${s.pointsForPlace(i)}'
     ].join(', ');
 
-    return Scaffold(
+    return GameScaffold(
       appBar: AppBar(title: const Text('Правила')),
       body: SafeArea(
         child: ListView(

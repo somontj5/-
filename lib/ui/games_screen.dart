@@ -13,10 +13,10 @@ class GamesScreen extends StatelessWidget {
     final ctrl = context.watch<AppController>();
     final games = ctrl.games;
     final active = games.where((g) => g.enabled).length;
-    return Scaffold(
+    return GameScaffold(
       appBar: AppBar(title: const Text('Игры на колесе')),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Pal.accent,
+        backgroundColor: Pal.button,
         foregroundColor: Colors.white,
         onPressed: () => showGameEditor(context),
         icon: const Icon(Icons.add),

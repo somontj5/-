@@ -15,7 +15,7 @@ class SettingsScreen extends StatelessWidget {
     final s = ctrl.settings;
     final inMatch = ctrl.match != null;
 
-    return Scaffold(
+    return GameScaffold(
       appBar: AppBar(title: const Text('Настройки')),
       body: SafeArea(
         child: ListView(

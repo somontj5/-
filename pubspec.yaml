@@ -1,7 +1,7 @@
 name: party_quest
 description: "Помощник 1234: счётчик очков, жизней и сундуков для настольной ходилки с подвижными играми."
 publish_to: 'none'
-version: 2.1.0+3
+version: 2.2.0+4
 
 environment:
   sdk: ^3.9.2
@@ -20,3 +20,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: RussoOne
+      fonts:
+        - asset: assets/fonts/RussoOne-Regular.ttf
