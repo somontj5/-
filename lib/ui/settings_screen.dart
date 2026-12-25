@@ -26,12 +26,11 @@ class SettingsScreen extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Кубик в приложении'),
                 subtitle: const Text(
-                    'Выключите, если играете с настоящими кубиками.',
+                    'Для игры за столом. С полем в игре кубик есть всегда.',
                     style: TextStyle(fontSize: 13)),
                 value: s.showDice,
                 onChanged: (v) => ctrl.updateSettings((s) => s.showDice = v),
               ),
-              if (s.showDice)
                 _Stepper(
                   label: 'Сколько кубиков',
                   value: s.diceCount,
@@ -116,6 +115,21 @@ class SettingsScreen extends StatelessWidget {
                 value: s.noRepeat,
                 onChanged: (v) => ctrl.updateSettings((s) => s.noRepeat = v),
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Можно остановиться на сундуке раньше'),
+                subtitle: const Text('Не тратя все шаги кубика. Поле в игре.',
+                    style: TextStyle(fontSize: 13)),
+                value: s.stopAtChest,
+                onChanged: (v) => ctrl.updateSettings((s) => s.stopAtChest = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Карточки сгорают при смерти'),
+                value: s.loseCardsOnDeath,
+                onChanged: (v) =>
+                    ctrl.updateSettings((s) => s.loseCardsOnDeath = v),
+              ),
             ]),
             const SizedBox(height: 4),
             OutlinedButton(
@@ -137,6 +151,8 @@ class SettingsScreen extends StatelessWidget {
                     s.noRepeat = d.noRepeat;
                     s.showDice = d.showDice;
                     s.diceCount = d.diceCount;
+                    s.stopAtChest = d.stopAtChest;
+                    s.loseCardsOnDeath = d.loseCardsOnDeath;
                   });
                 }
               },

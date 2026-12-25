@@ -1,7 +1,7 @@
 name: party_quest
 description: "Помощник 1234: счётчик очков, жизней и сундуков для настольной ходилки с подвижными играми."
 publish_to: 'none'
-version: 2.0.0+2
+version: 2.1.0+3
 
 environment:
   sdk: ^3.9.2

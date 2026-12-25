@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/board.dart';
 import '../models/models.dart';
 
 class Notice {
@@ -166,7 +167,8 @@ class AppController extends ChangeNotifier {
 
   // ----------------------------------------------------------------- партия
 
-  void startMatch(List<({String name, int color})> setup) {
+  void startMatch(List<({String name, int color})> setup,
+      {bool digital = false}) {
     _undo.clear();
     orderRolls = {};
     final players = <Player>[
@@ -182,7 +184,12 @@ class AppController extends ChangeNotifier {
     ];
     savedNames = players.map((p) => p.name).toList();
     showHome = false;
-    match = Match(players: players, order: players.map((p) => p.id).toList());
+    match = Match(
+      players: players,
+      order: players.map((p) => p.id).toList(),
+      digital: digital,
+      chestNo: 1 + _rng.nextInt(6),
+    );
     _log('Партия началась. Сундуков для победы: ${settings.chestsToWin}.');
     _commit();
   }
@@ -321,6 +328,183 @@ class AppController extends ChangeNotifier {
   List<int> rollDice(int count) =>
       [for (var i = 0; i < count; i++) 1 + _rng.nextInt(6)];
 
+  // ----------------------------------------------------------- поле на экране
+
+  bool get _canAct {
+    final m = match;
+    return m != null && m.digital && m.phase == Phase.board;
+  }
+
+  /// Бросок на ход. Один раз за ход.
+  void rollMove() {
+    if (!_canAct || match!.dice != null) return;
+    match!
+      ..dice = rollDice(settings.diceCount)
+      ..event = null;
+    _commit();
+  }
+
+  /// Клетки, на которые текущий игрок может пойти после броска.
+  Set<int> get moveTargets {
+    if (!_canAct) return {};
+    final m = match!;
+    if (m.dice == null || m.moved) return {};
+    return Board.reachable(
+      m.current.position,
+      m.dice!.fold(0, (a, b) => a + b),
+      stopAt: settings.stopAtChest ? Board.chestNode(m.chestNo) : null,
+    );
+  }
+
+  void moveTo(int node) {
+    if (!moveTargets.contains(node)) return;
+    final m = match!;
+    final p = m.current;
+    _snapshot();
+    p.position = node;
+    m.moved = true;
+    final cell = Board.nodes[node];
+    final String text;
+    switch (cell.cell) {
+      case Cell.plus1 || Cell.plus2 || Cell.minus1 || Cell.minus2:
+        final delta = switch (cell.cell) {
+          Cell.plus1 => 1,
+          Cell.plus2 => 2,
+          Cell.minus1 => -1,
+          _ => -2,
+        };
+        final before = p.points;
+        p.points = max(0, p.points + delta);
+        text = '${p.name}: ${delta > 0 ? '+' : '−'}${delta.abs()} оч. '
+            '(было $before, стало ${p.points}).';
+      case Cell.card:
+        text = '${p.name} берёт карточку «${_drawCard(p).title}».';
+      case Cell.damage:
+        final shielded = p.shield;
+        _damage(p, 1, 'клетка урона');
+        text = shielded
+            ? '${p.name}: щит спас от урона.'
+            : '${p.name} попал на урон и теряет жизнь.';
+      case Cell.chest:
+        text = cell.chestNo != m.chestNo
+            ? '${p.name}: здесь пусто, сундук на точке ${m.chestNo}.'
+            : canOpenChest(p)
+                ? '${p.name} дошёл до сундука. Его можно открыть.'
+                : '${p.name} у сундука, но не хватает '
+                    '${settings.chestCost - p.points} оч.';
+      case Cell.start || Cell.checkpoint || Cell.empty:
+        text = '${p.name}: спокойная клетка.';
+    }
+    m.event = text;
+    _log(text);
+    _commit();
+  }
+
+  CardType _drawCard(Player p) {
+    final card = CardType.values[_rng.nextInt(CardType.values.length)];
+    p.cards.add(card);
+    return card;
+  }
+
+  /// Текущий игрок стоит на сундуке и может его открыть.
+  bool get canOpenBoardChest {
+    if (!_canAct) return false;
+    final m = match!;
+    return m.current.position == Board.chestNode(m.chestNo) &&
+        canOpenChest(m.current);
+  }
+
+  void openBoardChest() {
+    if (!canOpenBoardChest) return;
+    final m = match!;
+    openChest(m.current);
+    // Сундук переезжает на другую точку.
+    // Под чью-то фишку не ставим, пока есть свободные точки.
+    var others = [
+      for (var i = 1; i <= 6; i++)
+        if (i != m.chestNo &&
+            m.players.every((p) => p.position != Board.chestNode(i)))
+          i
+    ];
+    if (others.isEmpty) {
+      others = [for (var i = 1; i <= 6; i++) if (i != m.chestNo) i];
+    }
+    m.chestNo = others[_rng.nextInt(others.length)];
+    m.event = '${m.current.name} открыл сундук. '
+        'Следующий на точке ${m.chestNo}.';
+    _commit();
+  }
+
+  bool canUseCard(CardType card) {
+    if (!_canAct) return false;
+    final p = match!.current;
+    if (!p.cards.contains(card)) return false;
+    return switch (card) {
+      CardType.medkit => p.lives < settings.maxLives,
+      CardType.shield => !p.shield,
+      _ => true,
+    };
+  }
+
+  /// Карточку разыгрывает тот, чей сейчас ход.
+  void useCard(CardType card, {String? targetId}) {
+    if (!canUseCard(card)) return;
+    final m = match!;
+    final p = m.current;
+    if (card.needsTarget && (targetId == null || targetId == p.id)) return;
+    _snapshot();
+    p.cards.remove(card);
+    var text = '${p.name} играет «${card.title}».';
+    switch (card) {
+      case CardType.teleport:
+        final t = m.byId(targetId!);
+        final here = p.position;
+        p.position = t.position;
+        t.position = here;
+        text = '${p.name} и ${t.name} поменялись местами.';
+      case CardType.fighter:
+        final t = m.byId(targetId!);
+        final shielded = t.shield;
+        _damage(t, 1, 'истребитель');
+        text = shielded
+            ? '${t.name}: щит отразил истребитель.'
+            : 'Истребитель: ${t.name} теряет жизнь.';
+      case CardType.medkit:
+        p.lives += 1;
+        text = '${p.name} лечится: ${p.lives}/${settings.maxLives}.';
+      case CardType.dice:
+        p.extraTurns += 1;
+        text = '${p.name} получает ещё один ход.';
+      case CardType.shield:
+        p.shield = true;
+        text = '${p.name} ставит щит до конца раунда.';
+    }
+    m.event = text;
+    _log(text);
+    _commit();
+  }
+
+  /// Передать ход. После последнего игрока открывается колесо.
+  void endTurn() {
+    if (!_canAct || !match!.moved) return;
+    final m = match!;
+    _snapshot();
+    m
+      ..dice = null
+      ..moved = false
+      ..event = null;
+    if (m.current.extraTurns > 0) {
+      m.current.extraTurns -= 1;
+    } else if (m.turn < m.order.length - 1) {
+      m.turn += 1;
+    } else {
+      m.waterId = m.order.last;
+      m.phase = Phase.wheel;
+      _log('Все сходили. «Вода»: ${m.byId(m.waterId!).name}.');
+    }
+    _commit();
+  }
+
   // ---------------------------------------------------- колесо и мини-игра
 
   void confirmGame(String id) {
@@ -371,6 +555,12 @@ class AppController extends ChangeNotifier {
       _damage(m.byId(ranking.last), 1, 'последнее место');
     }
     m.results = lines;
+    if (m.digital) {
+      for (final p in cardTakers) {
+        final card = _drawCard(p);
+        _log('${p.name} получает карточку «${card.title}».');
+      }
+    }
     m.lastGameId = m.gameId;
     m.phase = Phase.summary;
     _commit();
@@ -391,6 +581,13 @@ class AppController extends ChangeNotifier {
     m.gameId = null;
     m.waterId = null;
     m.results = [];
+    m.turn = 0;
+    m.dice = null;
+    m.moved = false;
+    m.event = null;
+    for (final p in m.players) {
+      p.shield = false;
+    }
     m.phase = Phase.board;
     _log('Раунд ${m.round}.');
     _commit();
@@ -417,14 +614,26 @@ class AppController extends ChangeNotifier {
   // ------------------------------------------------------------------ урон
 
   void _damage(Player p, int amount, String source) {
+    // Ручную правку жизней щит не отменяет.
+    if (p.shield && source != 'ручная правка') {
+      p.shield = false;
+      _log('${p.name}: щит спас от урона ($source).');
+      _note('${p.name}: щит спас от урона.');
+      return;
+    }
     p.lives -= amount;
     _log('${p.name} теряет жизнь ($source). Осталось: ${max(0, p.lives)}.');
     if (p.lives <= 0) {
       p.deaths += 1;
       p.lives = settings.respawnLives.clamp(1, settings.maxLives);
       _log('${p.name} убит и возрождается на чекпоинте.');
+      final digital = match!.digital;
+      if (digital) {
+        p.position = Board.nearestCheckpoint(p.position);
+        if (settings.loseCardsOnDeath) p.cards.clear();
+      }
       _note(
-        '${p.name} убит. Фишку на чекпоинт, жизни восстановлены: ${p.lives}.',
+        '${p.name} убит. ${digital ? 'Фишка на чекпоинте' : 'Фишку на чекпоинт'}, жизни восстановлены: ${p.lives}.',
         severe: true,
       );
     } else {

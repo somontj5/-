@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../state/app_controller.dart';
 import '../theme.dart';
+import 'board_phase.dart';
 import 'dice.dart';
 import 'player_sheet.dart';
 import 'wheel.dart';
@@ -15,7 +16,9 @@ class PhaseBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (match.phase) {
         Phase.order => _OrderPhase(match: match),
-        Phase.board => _BoardPhase(match: match),
+        Phase.board => match.digital
+            ? DigitalBoardPhase(match: match)
+            : _BoardPhase(match: match),
         Phase.wheel => _WheelPhase(match: match),
         Phase.play => _PlayPhase(match: match),
         Phase.results => _ResultsPhase(match: match),
@@ -34,14 +37,17 @@ class _OrderPhase extends StatelessWidget {
   Widget build(BuildContext context) {
     final ctrl = context.watch<AppController>();
     final rolled = ctrl.orderRolls.isNotEmpty;
-    final showDice = ctrl.settings.showDice;
+    final showDice = ctrl.settings.showDice || match.digital;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Heading('Кто ходит первым', size: 22),
         const SizedBox(height: 4),
         Text(
-          showDice
+          match.digital
+              ? 'Нажмите кнопку, чтобы бросить за всех, или перетащите '
+                  'игроков в нужном порядке.'
+              : showDice
               ? 'Бросьте настоящие кубики и перетащите игроков в нужном '
                   'порядке, либо нажмите кнопку и приложение бросит за всех.'
               : 'Перетащите игроков в нужном порядке.',
@@ -849,8 +855,8 @@ class _SummaryPhase extends StatelessWidget {
               Expanded(
                 child: Text(
                     '${m.byId(lines.last.playerId).name} занял последнее '
-                    'место и потерял жизнь. Если нужно поправить, жизни '
-                    'меняются кнопками + и − в карточке игрока.'),
+                    'место: минус жизнь (щит спасает). Если нужно поправить, '
+                    'жизни меняются кнопками + и − в карточке игрока.'),
               ),
             ],
           ),
@@ -867,14 +873,18 @@ class _SummaryPhase extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text.rich(TextSpan(children: [
-                    const TextSpan(text: 'Берут карточку из колоды: '),
+                    TextSpan(
+                        text: m.digital
+                            ? 'Получили по карточке: '
+                            : 'Берут карточку из колоды: '),
                     TextSpan(
                         text: takers.map((p) => p.name).join(', '),
                         style: const TextStyle(fontWeight: FontWeight.w700)),
-                    const TextSpan(
-                        text:
-                            '. Действие карточки приложение не считает, жизни '
-                            'правятся кнопками + и −.'),
+                    TextSpan(
+                        text: m.digital
+                            ? '. Разыграть можно в свой ход.'
+                            : '. Действие карточки приложение не считает, жизни '
+                                'правятся кнопками + и −.'),
                   ])),
                 ),
               ],
@@ -963,7 +973,7 @@ class _FinishedPhase extends StatelessWidget {
           onPressed: () {
             ctrl.startMatch([
               for (final p in match.players) (name: p.name, color: p.color)
-            ]);
+            ], digital: match.digital);
           },
           icon: const Icon(Icons.replay),
           label: const Text('Реванш с теми же'),

@@ -2,6 +2,31 @@
 /// сохранять и откатывать на шаг назад.
 library;
 
+import 'board.dart';
+
+enum CardType { teleport, fighter, medkit, dice, shield }
+
+extension CardInfo on CardType {
+  String get title => switch (this) {
+        CardType.teleport => 'Телепорт',
+        CardType.fighter => 'Истребитель',
+        CardType.medkit => 'Аптечка',
+        CardType.dice => 'Кубик',
+        CardType.shield => 'Щит',
+      };
+
+  String get rule => switch (this) {
+        CardType.teleport => 'Меняет местами на поле вас и выбранного игрока.',
+        CardType.fighter => 'Выбранный игрок теряет 1 жизнь.',
+        CardType.medkit => 'Восполняет 1 жизнь.',
+        CardType.dice => 'Даёт сходить ещё раз.',
+        CardType.shield => 'До конца раунда один раз спасает от урона.',
+      };
+
+  bool get needsTarget =>
+      this == CardType.teleport || this == CardType.fighter;
+}
+
 enum TileType { plus1, plus2, minus1, minus2, damage, chest }
 
 extension TileInfo on TileType {
@@ -45,6 +70,8 @@ class Settings {
     this.noRepeat = true,
     this.showDice = true,
     this.diceCount = 1,
+    this.stopAtChest = true,
+    this.loseCardsOnDeath = true,
   }) : placePoints = placePoints ?? [20, 15, 10, 5, 0, 0];
 
   int maxLives;
@@ -63,6 +90,10 @@ class Settings {
   /// Сколько кубиков бросает приложение: 1 или 2.
   int diceCount;
 
+  /// Можно ли остановиться на сундуке, не доходя все шаги.
+  bool stopAtChest;
+  bool loseCardsOnDeath;
+
   int pointsForPlace(int index) =>
       index < placePoints.length ? placePoints[index] : placePoints.last;
 
@@ -76,6 +107,8 @@ class Settings {
         'noRepeat': noRepeat,
         'showDice': showDice,
         'diceCount': diceCount,
+        'stopAtChest': stopAtChest,
+        'loseCardsOnDeath': loseCardsOnDeath,
       };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
@@ -88,6 +121,8 @@ class Settings {
         noRepeat: j['noRepeat'] as bool? ?? true,
         showDice: j['showDice'] as bool? ?? true,
         diceCount: j['diceCount'] as int? ?? 1,
+        stopAtChest: j['stopAtChest'] as bool? ?? true,
+        loseCardsOnDeath: j['loseCardsOnDeath'] as bool? ?? true,
       );
 }
 
@@ -215,7 +250,17 @@ class Player {
     this.points = 0,
     this.chests = 0,
     this.deaths = 0,
-  });
+    this.position = Board.start,
+    List<CardType>? cards,
+    this.shield = false,
+    this.extraTurns = 0,
+  }) : cards = cards ?? [];
+
+  /// Клетка поля, карточки на руках и их действия (только игра на экране).
+  int position;
+  List<CardType> cards;
+  bool shield;
+  int extraTurns;
 
   final String id;
   String name;
@@ -233,6 +278,10 @@ class Player {
         'points': points,
         'chests': chests,
         'deaths': deaths,
+        'position': position,
+        'cards': [for (final c in cards) c.name],
+        'shield': shield,
+        'extraTurns': extraTurns,
       };
 
   factory Player.fromJson(Map<String, dynamic> j) => Player(
@@ -243,6 +292,12 @@ class Player {
         points: j['points'] as int? ?? 0,
         chests: j['chests'] as int? ?? 0,
         deaths: j['deaths'] as int? ?? 0,
+        position: j['position'] as int? ?? Board.start,
+        cards: (j['cards'] as List?)
+            ?.map((e) => CardType.values.byName(e as String))
+            .toList(),
+        shield: j['shield'] as bool? ?? false,
+        extraTurns: j['extraTurns'] as int? ?? 0,
       );
 }
 
@@ -277,6 +332,12 @@ class Match {
     List<ResultLine>? results,
     this.winnerId,
     List<String>? log,
+    this.digital = false,
+    this.turn = 0,
+    this.dice,
+    this.moved = false,
+    this.chestNo = 1,
+    this.event,
   })  : order = order ?? [],
         results = results ?? [],
         log = log ?? [];
@@ -295,6 +356,22 @@ class Match {
   String? winnerId;
   List<String> log;
 
+  /// true — поле и карточки в приложении.
+  final bool digital;
+
+  /// Чей ход по полю: номер в [order].
+  int turn;
+  List<int>? dice;
+  bool moved;
+
+  /// Точка 1..6, на которой сейчас стоит сундук.
+  int chestNo;
+
+  /// Что случилось на последнем ходу.
+  String? event;
+
+  Player get current => byId(order[turn]);
+
   Player byId(String id) => players.firstWhere((p) => p.id == id);
 
   Map<String, dynamic> toJson() => {
@@ -308,6 +385,12 @@ class Match {
         'results': results.map((e) => e.toJson()).toList(),
         'winnerId': winnerId,
         'log': log,
+        'digital': digital,
+        'turn': turn,
+        'dice': dice,
+        'moved': moved,
+        'chestNo': chestNo,
+        'event': event,
       };
 
   factory Match.fromJson(Map<String, dynamic> j) => Match(
@@ -325,5 +408,11 @@ class Match {
             .toList(),
         winnerId: j['winnerId'] as String?,
         log: (j['log'] as List).cast<String>().toList(),
+        digital: j['digital'] as bool? ?? false,
+        turn: j['turn'] as int? ?? 0,
+        dice: (j['dice'] as List?)?.cast<int>().toList(),
+        moved: j['moved'] as bool? ?? false,
+        chestNo: j['chestNo'] as int? ?? 1,
+        event: j['event'] as String?,
       );
 }

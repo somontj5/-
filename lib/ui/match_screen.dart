@@ -15,7 +15,7 @@ class MatchScreen extends StatelessWidget {
 
   static String phaseTitle(Phase p) => switch (p) {
         Phase.order => 'Порядок хода',
-        Phase.board => 'Стол',
+        Phase.board => 'Ходы',
         Phase.wheel => 'Колесо',
         Phase.play => 'Игра',
         Phase.results => 'Итоги игры',

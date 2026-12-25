@@ -17,6 +17,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final List<TextEditingController> _names = [];
   int _count = 4;
+  bool _digital = true;
 
   @override
   void initState() {
@@ -59,7 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ctrl.startMatch([
       for (var i = 0; i < _count; i++)
         (name: names[i], color: Pal.playerColors[i]),
-    ]);
+    ], digital: _digital);
   }
 
   @override
@@ -67,7 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final ctrl = context.watch<AppController>();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Помощник 1234'),
+        title: const Text('1234'),
         actions: [
           IconButton(
             tooltip: 'Правила',
@@ -174,7 +175,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-            const SizedBox(height: 6),
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Поле и карточки в игре'),
+                subtitle: Text(
+                  _digital
+                      ? 'Бумажная карта и колода не нужны.'
+                      : 'Играем на бумажной карте, приложение считает.',
+                  style: const TextStyle(fontSize: 13),
+                ),
+                value: _digital,
+                onChanged: (v) => setState(() => _digital = v),
+              ),
+            ),
+            const SizedBox(height: 14),
             FilledButton.icon(
               onPressed: _start,
               icon: const Icon(Icons.flag_outlined),
