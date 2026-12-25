@@ -8,10 +8,11 @@ import 'package:flutter/material.dart';
 
 import '../models/board.dart';
 import '../models/models.dart';
+import '../art/stickman.dart';
 import '../theme.dart';
 import 'fx.dart';
 
-/// Поле. На телефоне карта повёрнута: 7 клеток в ширину, 10 в высоту.
+/// Поле 10 × 7 на весь альбомный экран.
 class BoardView extends StatefulWidget {
   const BoardView({
     super.key,
@@ -97,26 +98,26 @@ class _BoardViewState extends State<BoardView>
     final match = widget.match;
     return LayoutBuilder(
       builder: (context, box) {
-        final w = box.maxWidth / Board.rows;
-        final h = w * 0.84;
+        final w = box.maxWidth / Board.columns;
+        final h = box.maxHeight / Board.rows;
+        final u = min(w, h);
         Offset corner(int id) =>
-            Offset(Board.nodes[id].y * w, Board.nodes[id].x * h);
+            Offset(Board.nodes[id].x * w, Board.nodes[id].y * h);
 
         // фишки на одной клетке расходятся по местам
         final spots = <String, Offset>{};
         final sizes = <String, double>{};
         for (final p in match.players) {
-          final here = match.players
-              .where((q) => q.position == p.position)
-              .toList();
-          final dot = w * (here.length > 2 ? 0.3 : 0.38);
+          final here =
+              match.players.where((q) => q.position == p.position).toList();
+          final man = u * (here.length > 2 ? 0.66 : 0.85);
           final i = here.indexOf(p);
-          final inRow = min(3, here.length - i ~/ 3 * 3);
+          final step = min(man * 0.55, w / max(1, here.length));
           spots[p.id] = Offset(
-            (w - inRow * dot) / 2 + (i % 3) * dot,
-            h - dot - 2 - (i ~/ 3) * dot * 0.85,
+            w / 2 + (i - (here.length - 1) / 2) * step - man / 2,
+            h - man - 2,
           );
-          sizes[p.id] = dot;
+          sizes[p.id] = man;
         }
         // ходящий рисуется поверх остальных
         final order = [...match.players]
@@ -128,7 +129,7 @@ class _BoardViewState extends State<BoardView>
 
         return SizedBox(
           width: box.maxWidth,
-          height: h * Board.columns,
+          height: box.maxHeight,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -141,13 +142,13 @@ class _BoardViewState extends State<BoardView>
                       ),
                       for (final n in Board.nodes)
                         Positioned(
-                          left: n.y * w,
-                          top: n.x * h,
+                          left: n.x * w,
+                          top: n.y * h,
                           width: w,
                           height: h,
                           child: Padding(
                             padding: const EdgeInsets.all(3),
-                            child: _cell(n, w),
+                            child: _cell(n, u),
                           ),
                         ),
                     ],
@@ -177,7 +178,6 @@ class _BoardViewState extends State<BoardView>
                   spot: spots[p.id]!,
                   size: sizes[p.id]!,
                   color: p.color,
-                  number: match.players.indexOf(p) + 1,
                   active: p.id == match.current.id,
                 ),
             ],
@@ -190,7 +190,7 @@ class _BoardViewState extends State<BoardView>
   Widget _cell(BoardNode n, double w) {
     final active = n.chestNo == widget.match.chestNo;
     final target = widget.targets.contains(n.id);
-    const blank = Color(0xFF6C5BB5);
+    const blank = Color(0xFFF2C879);
     final (Color bg, IconData? icon, String text) = switch (n.cell) {
       Cell.start => (const Color(0xFF2FAE5B), Icons.flag, ''),
       Cell.checkpoint => (const Color(0xFF1C9BD1), Icons.outlined_flag, ''),
@@ -204,9 +204,9 @@ class _BoardViewState extends State<BoardView>
       Cell.chest =>
         active
             ? (Pal.gold, Icons.inventory_2, '${n.chestNo}')
-            : (Pal.paperDark, Icons.inventory_2_outlined, '${n.chestNo}'),
+            : (const Color(0xFF8A6A45), Icons.inventory_2_outlined, '${n.chestNo}'),
     };
-    final fg = n.cell == Cell.chest && active ? Pal.dark : Colors.white;
+    final fg = n.cell == Cell.chest && active ? Pal.ink : Colors.white;
     final radius = BorderRadius.circular(12);
 
     return DecoratedBox(
@@ -221,7 +221,7 @@ class _BoardViewState extends State<BoardView>
         color: bg,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: tint(bg)),
+          side: const BorderSide(color: Pal.ink, width: 2),
         ),
         child: InkWell(
           borderRadius: radius,
@@ -261,7 +261,6 @@ class _Token extends StatefulWidget {
     required this.spot,
     required this.size,
     required this.color,
-    required this.number,
     required this.active,
   });
 
@@ -270,7 +269,6 @@ class _Token extends StatefulWidget {
   final Offset spot;
   final double size;
   final int color;
-  final int number;
   final bool active;
 
   @override
@@ -308,33 +306,9 @@ class _TokenState extends State<_Token> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final dot = widget.size;
     final piece = RepaintBoundary(
-      child: Container(
-        width: dot,
-        height: dot,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            center: const Alignment(-0.35, -0.45),
-            colors: [tint(Color(widget.color), 0.45), Color(widget.color)],
-          ),
-          border: Border.all(
-            color: widget.active ? Pal.gold : Colors.white,
-            width: widget.active ? 3 : 1.5,
-          ),
-          boxShadow: const [
-            BoxShadow(color: Color(0x80000000), offset: Offset(0, 2)),
-          ],
-        ),
-        child: Text(
-          '${widget.number}',
-          style: TextStyle(
-            fontFamily: titleFont,
-            color: Colors.white,
-            fontSize: dot * 0.5,
-            height: 1,
-          ),
-        ),
+      child: CustomPaint(
+        size: Size.square(dot),
+        painter: _Piece(Color(widget.color), widget.active),
       ),
     );
 
@@ -381,7 +355,7 @@ class _Glow extends CustomPainter {
     RRect cell(int id, double grow) {
       final n = Board.nodes[id];
       return RRect.fromRectAndRadius(
-        Rect.fromLTWH(n.y * w, n.x * h, w, h).deflate(3 - grow),
+        Rect.fromLTWH(n.x * w, n.y * h, w, h).deflate(3 - grow),
         const Radius.circular(12),
       );
     }
@@ -416,9 +390,9 @@ class _Roads extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Pal.line
-      ..strokeWidth = 10;
-    Offset center(BoardNode n) => Offset((n.y + .5) * w, (n.x + .5) * h);
+      ..color = const Color(0xFF8A5A2B)
+      ..strokeWidth = 14;
+    Offset center(BoardNode n) => Offset((n.x + .5) * w, (n.y + .5) * h);
     for (final a in Board.nodes) {
       for (final b in Board.links[a.id]) {
         if (b > a.id) {
@@ -430,4 +404,24 @@ class _Roads extends CustomPainter {
 
   @override
   bool shouldRepaint(_Roads old) => old.w != w || old.h != h;
+}
+
+class _Piece extends CustomPainter {
+  _Piece(this.color, this.active);
+  final Color color;
+  final bool active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final feet = Offset(size.width / 2, size.height * 0.95);
+    canvas.drawOval(
+        Rect.fromCenter(
+            center: feet, width: size.width * 0.6, height: size.height * 0.16),
+        Paint()..color = active ? Colors.white : const Color(0x55000000));
+    drawStickman(canvas, feet, size.height * 0.92, color,
+        pose: active ? Pose.cheer : Pose.stand);
+  }
+
+  @override
+  bool shouldRepaint(_Piece old) => old.color != color || old.active != active;
 }

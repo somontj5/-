@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../games/games.dart';
 import '../models/board.dart';
 import '../models/models.dart';
 
@@ -28,7 +29,6 @@ class AppController extends ChangeNotifier {
   final Random _rng = Random();
 
   Settings settings = Settings();
-  List<MiniGame> games = defaultGames();
   Match? match;
 
   /// true — пользователь вышел в меню, не завершая партию.
@@ -38,13 +38,9 @@ class AppController extends ChangeNotifier {
   final List<String> _undo = [];
   final List<Notice> notices = [];
 
-  /// Результаты броска на порядок хода (не сохраняются между запусками).
-  Map<String, int> orderRolls = {};
-
-  static const _kMatch = 'match';
-  static const _kSettings = 'settings';
-  static const _kGames = 'games';
-  static const _kNames = 'names';
+  static const _kMatch = 'match_v3';
+  static const _kSettings = 'settings_v3';
+  static const _kNames = 'names_v3';
 
   // ---------------------------------------------------------------- хранение
 
@@ -53,12 +49,6 @@ class AppController extends ChangeNotifier {
       final s = _prefs.getString(_kSettings);
       if (s != null) {
         settings = Settings.fromJson(jsonDecode(s) as Map<String, dynamic>);
-      }
-      final g = _prefs.getString(_kGames);
-      if (g != null) {
-        games = (jsonDecode(g) as List)
-            .map((e) => MiniGame.fromJson(e as Map<String, dynamic>))
-            .toList();
       }
       final m = _prefs.getString(_kMatch);
       if (m != null) {
@@ -74,7 +64,6 @@ class AppController extends ChangeNotifier {
 
   void _save() {
     _prefs.setString(_kSettings, jsonEncode(settings.toJson()));
-    _prefs.setString(_kGames, jsonEncode(games.map((e) => e.toJson()).toList()));
     final m = match;
     if (m == null) {
       _prefs.remove(_kMatch);
@@ -122,55 +111,20 @@ class AppController extends ChangeNotifier {
     if (m.log.length > 300) m.log.removeAt(0);
   }
 
-  // ---------------------------------------------------------- настройки/игры
-
   void updateSettings(void Function(Settings s) change) {
     change(settings);
-    final m = match;
-    if (m != null) {
-      for (final p in m.players) {
-        if (p.lives > settings.maxLives) p.lives = settings.maxLives;
-      }
-    }
     _commit();
   }
 
-  void addGame(MiniGame g) {
-    games.add(g);
-    _commit();
-  }
-
-  void updateGame(MiniGame g) => _commit();
-
-  void deleteGame(String id) {
-    games.removeWhere((g) => g.id == id);
-    _commit();
-  }
-
-  String newGameId() => 'g_${DateTime.now().microsecondsSinceEpoch}';
-
-  List<MiniGame> get wheelGames {
-    final enabled = games.where((g) => g.enabled).toList();
-    final last = match?.lastGameId;
-    if (settings.noRepeat && last != null && enabled.length > 1) {
-      return enabled.where((g) => g.id != last).toList();
-    }
-    return enabled;
-  }
-
-  MiniGame? gameById(String? id) {
-    for (final g in games) {
-      if (g.id == id) return g;
-    }
-    return null;
-  }
+  /// Игры для рулетки: прошлая не повторяется.
+  List<GameInfo> get wheelGames =>
+      allGames.where((g) => g.id != match?.lastGameId).toList();
 
   // ----------------------------------------------------------------- партия
 
   void startMatch(List<({String name, int color})> setup,
-      {bool digital = false}) {
+      {Set<int> bots = const {}}) {
     _undo.clear();
-    orderRolls = {};
     final players = <Player>[
       for (var i = 0; i < setup.length; i++)
         Player(
@@ -180,6 +134,7 @@ class AppController extends ChangeNotifier {
               : setup[i].name.trim(),
           color: setup[i].color,
           lives: settings.maxLives,
+          bot: bots.contains(i),
         ),
     ];
     savedNames = players.map((p) => p.name).toList();
@@ -187,7 +142,6 @@ class AppController extends ChangeNotifier {
     match = Match(
       players: players,
       order: players.map((p) => p.id).toList(),
-      digital: digital,
       chestNo: 1 + _rng.nextInt(6),
     );
     _log('Партия началась. Сундуков для победы: ${settings.chestsToWin}.');
@@ -208,68 +162,8 @@ class AppController extends ChangeNotifier {
     showHome = false;
     match = null;
     _undo.clear();
-    orderRolls = {};
     notices.clear();
     _commit();
-  }
-
-  /// Бросок кубика за каждого игрока для порядка хода. Ничьи решаются случайно.
-  void rollForOrder() {
-    final m = match!;
-    _snapshot();
-    orderRolls = {for (final p in m.players) p.id: 1 + _rng.nextInt(6)};
-    final tie = {for (final p in m.players) p.id: _rng.nextDouble()};
-    final ids = m.players.map((p) => p.id).toList()
-      ..sort((a, b) {
-        final c = orderRolls[b]!.compareTo(orderRolls[a]!);
-        return c != 0 ? c : tie[b]!.compareTo(tie[a]!);
-      });
-    m.order = ids;
-    _commit();
-  }
-
-  void setOrder(List<String> ids) {
-    final m = match!;
-    _snapshot();
-    m.order = ids;
-    _commit();
-  }
-
-  void beginFirstRound() {
-    final m = match!;
-    _snapshot();
-    _log('Порядок хода: ${m.order.map((id) => m.byId(id).name).join(', ')}.');
-    m.waterId = null;
-    m.phase = Phase.board;
-    _commit();
-  }
-
-  // -------------------------------------------------------------------- стол
-
-  /// Игрок встал на клетку: применяем её действие.
-  void applyTile(Player p, TileType t) {
-    final m = match!;
-    if (m.phase == Phase.finished) return;
-    switch (t) {
-      case TileType.plus1:
-      case TileType.plus2:
-      case TileType.minus1:
-      case TileType.minus2:
-        _snapshot();
-        final before = p.points;
-        p.points = max(0, p.points + t.pointsDelta);
-        _log('${p.name}: ${t.title} (было $before, стало ${p.points}).');
-        if (p.points - before != t.pointsDelta) {
-          _note('У ${p.name} не хватило очков, осталось 0.');
-        }
-        _commit();
-      case TileType.damage:
-        _snapshot();
-        _damage(p, 1, 'клетка урона');
-        _commit();
-      case TileType.chest:
-        openChest(p);
-    }
   }
 
   int get chestCost => settings.chestCost;
@@ -300,30 +194,6 @@ class AppController extends ChangeNotifier {
     _commit();
   }
 
-  /// Кнопки «+» и «−» у жизней. Минус до нуля убивает игрока.
-  void changeLives(Player p, int delta) {
-    if (delta == 0) return;
-    if (delta > 0 && p.lives >= settings.maxLives) return;
-    _snapshot();
-    if (delta > 0) {
-      p.lives = min(settings.maxLives, p.lives + delta);
-      _log('${p.name}: жизнь +$delta (${p.lives}).');
-    } else {
-      _damage(p, -delta, 'ручная правка');
-    }
-    _commit();
-  }
-
-  /// Все сходили по карте: последний по порядку становится «водой».
-  void endBoard() {
-    final m = match!;
-    if (m.waterId == null) return;
-    _snapshot();
-    _log('Все сходили. «Вода»: ${m.byId(m.waterId!).name}.');
-    m.phase = Phase.wheel;
-    _commit();
-  }
-
   /// Бросок кубиков по выбору. Ничего не сохраняет.
   List<int> rollDice(int count) =>
       [for (var i = 0; i < count; i++) 1 + _rng.nextInt(6)];
@@ -332,7 +202,7 @@ class AppController extends ChangeNotifier {
 
   bool get _canAct {
     final m = match;
-    return m != null && m.digital && m.phase == Phase.board;
+    return m != null && m.phase == Phase.board;
   }
 
   /// Бросок на ход. Один раз за ход.
@@ -500,41 +370,19 @@ class AppController extends ChangeNotifier {
     } else {
       m.waterId = m.order.last;
       m.phase = Phase.wheel;
-      _log('Все сходили. «Вода»: ${m.byId(m.waterId!).name}.');
+      _log('Все сходили.');
     }
     _commit();
   }
 
-  // ---------------------------------------------------- колесо и мини-игра
+  // --------------------------------------------------- рулетка и мини-игра
 
   void confirmGame(String id) {
     final m = match!;
     _snapshot();
     m.gameId = id;
     m.phase = Phase.play;
-    _log('Игра: ${gameById(id)?.name ?? '?'}.');
-    _commit();
-  }
-
-  void reassignWater(String id) {
-    final m = match!;
-    _snapshot();
-    m.waterId = id;
-    _commit();
-  }
-
-  void backToWheel() {
-    final m = match!;
-    _snapshot();
-    m.gameId = null;
-    m.phase = Phase.wheel;
-    _commit();
-  }
-
-  void finishPlay() {
-    final m = match!;
-    _snapshot();
-    m.phase = Phase.results;
+    _log('Игра: ${gameInfo(id).name}.');
     _commit();
   }
 
@@ -549,17 +397,15 @@ class AppController extends ChangeNotifier {
       p.points += pts;
       lines.add(ResultLine(playerId: p.id, place: i + 1, points: pts));
     }
-    _log('Итоги «${gameById(m.gameId)?.name ?? '?'}»: '
+    _log('Итоги «${m.gameId == null ? '?' : gameInfo(m.gameId!).name}»: '
         '${ranking.map((id) => m.byId(id).name).join(' > ')}.');
     if (ranking.length > 1) {
       _damage(m.byId(ranking.last), 1, 'последнее место');
     }
     m.results = lines;
-    if (m.digital) {
-      for (final p in cardTakers) {
-        final card = _drawCard(p);
-        _log('${p.name} получает карточку «${card.title}».');
-      }
+    for (final p in cardTakers) {
+      final card = _drawCard(p);
+      _log('${p.name} получает карточку «${card.title}».');
     }
     m.lastGameId = m.gameId;
     m.phase = Phase.summary;
@@ -593,15 +439,6 @@ class AppController extends ChangeNotifier {
     _commit();
   }
 
-  void finishMatchNow() {
-    final m = match!;
-    _snapshot();
-    m.winnerId = standings().first.id;
-    m.phase = Phase.finished;
-    _log('Партия завершена досрочно.');
-    _commit();
-  }
-
   List<Player> standings() {
     final m = match!;
     return [...m.players]..sort((a, b) {
@@ -614,8 +451,7 @@ class AppController extends ChangeNotifier {
   // ------------------------------------------------------------------ урон
 
   void _damage(Player p, int amount, String source) {
-    // Ручную правку жизней щит не отменяет.
-    if (p.shield && source != 'ручная правка') {
+    if (p.shield) {
       p.shield = false;
       _log('${p.name}: щит спас от урона ($source).');
       _note('${p.name}: щит спас от урона.');
@@ -627,13 +463,10 @@ class AppController extends ChangeNotifier {
       p.deaths += 1;
       p.lives = settings.respawnLives.clamp(1, settings.maxLives);
       _log('${p.name} убит и возрождается на чекпоинте.');
-      final digital = match!.digital;
-      if (digital) {
-        p.position = Board.nearestCheckpoint(p.position);
-        if (settings.loseCardsOnDeath) p.cards.clear();
-      }
+      p.position = Board.nearestCheckpoint(p.position);
+      if (settings.loseCardsOnDeath) p.cards.clear();
       _note(
-        '${p.name} убит. ${digital ? 'Фишка на чекпоинте' : 'Фишку на чекпоинт'}, жизни восстановлены: ${p.lives}.',
+        '${p.name} убит. Он на чекпоинте, жизни восстановлены: ${p.lives}.',
         severe: true,
       );
     } else {
@@ -641,25 +474,39 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  // ------------------------------------------------------- ручные поправки
+  // -------------------------------------------------------------------- бот
 
-  void adjustPoints(Player p, int delta) {
-    _snapshot();
-    p.points = max(0, p.points + delta);
-    _log('Правка: ${p.name} ${delta > 0 ? '+' : '−'}${delta.abs()} оч.');
-    _commit();
-  }
-
-  void adjustChests(Player p, int delta) {
-    _snapshot();
-    p.chests = max(0, p.chests + delta);
-    _log('Правка: ${p.name} сундуки ${delta > 0 ? '+' : '−'}${delta.abs()}.');
-    _commit();
-  }
-
-  void renamePlayer(Player p, String name) {
-    if (name.trim().isEmpty) return;
-    p.name = name.trim();
-    _commit();
+  /// Один шаг хода бота. Вызывается экраном партии по таймеру.
+  void botStep() {
+    if (!_canAct || !match!.current.bot) return;
+    final m = match!;
+    final p = m.current;
+    if (canUseCard(CardType.medkit)) return useCard(CardType.medkit);
+    if (canUseCard(CardType.shield)) return useCard(CardType.shield);
+    if (canUseCard(CardType.fighter)) {
+      final rival = standings().firstWhere((q) => q.id != p.id);
+      return useCard(CardType.fighter, targetId: rival.id);
+    }
+    if (m.dice == null) return rollMove();
+    if (!m.moved) {
+      int value(int node) => switch (Board.nodes[node].cell) {
+            Cell.chest => Board.nodes[node].chestNo == m.chestNo &&
+                    canOpenChest(p)
+                ? 100
+                : 0,
+            Cell.card => 4,
+            Cell.plus2 => 3,
+            Cell.plus1 => 2,
+            Cell.minus1 => -1,
+            Cell.minus2 => -2,
+            Cell.damage => -5,
+            _ => 0,
+          };
+      final targets = moveTargets.toList()..shuffle(_rng);
+      return moveTo(targets.reduce((a, b) => value(b) > value(a) ? b : a));
+    }
+    if (canOpenBoardChest) return openBoardChest();
+    if (canUseCard(CardType.dice)) return useCard(CardType.dice);
+    endTurn();
   }
 }

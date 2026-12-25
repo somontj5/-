@@ -12,8 +12,7 @@ Future<AppController> make({int players = 3}) async {
   final c = AppController(await SharedPreferences.getInstance());
   c.startMatch([
     for (var i = 0; i < players; i++) (name: 'P${i + 1}', color: 0xFF000000 + i),
-  ], digital: true);
-  c.beginFirstRound();
+  ]);
   return c;
 }
 
@@ -129,79 +128,68 @@ void main() {
     c.nextRound();
     c.rollMove();
     final restored = AppController(c.prefsForTest).match!;
-    expect(restored.digital, true);
     expect(restored.dice, c.match!.dice);
     expect(restored.chestNo, c.match!.chestNo);
   });
 
-  testWidgets('партия на узком телефоне без переполнений', (t) async {
-    t.view.physicalSize = const Size(320, 640);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-    // пульсация подсветки бесконечна, pumpAndSettle её не дождётся
-    t.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
-    final c = await make(players: 6);
-    for (final p in c.match!.players) {
-      p.cards = [...CardType.values];
-    }
-    await t.pumpWidget(
-        ChangeNotifierProvider.value(value: c, child: const HelperApp()));
-    await t.tap(find.text('Бросить кубик'));
-    await t.pumpAndSettle();
-    final target = find.byKey(ValueKey('cell-${c.moveTargets.first}'));
-    await t.ensureVisible(target);
-    await t.tap(target);
-    await t.pumpAndSettle();
-    expect(c.match!.moved, true);
-    expect(t.takeException(), isNull);
-  });
-
-  test('путь фишки: по соседним клеткам, ровно в число шагов', () {
-    for (final to in Board.reachable(Board.start, 5)) {
-      final path = Board.path(Board.start, to, 5)!;
-      expect(path.length, 6);
-      expect(path.last, to);
-      for (var i = 1; i < path.length; i++) {
-        expect(Board.links[path[i - 1]], contains(path[i]));
-      }
-    }
-  });
-
-  testWidgets('с анимациями: ход, колесо и победа без ошибок', (t) async {
-    t.view.physicalSize = const Size(360, 720);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
+  test('боты доигрывают партию до победы', () async {
     final c = await make();
-    await t.pumpWidget(
-        ChangeNotifierProvider.value(value: c, child: const HelperApp()));
-    Future<void> run() async {
-      for (var i = 0; i < 30; i++) {
-        await t.pump(const Duration(milliseconds: 250));
+    c.startMatch([
+      for (var i = 0; i < 4; i++) (name: 'B$i', color: 0xFF000000 + i)
+    ], bots: {0, 1, 2, 3});
+    for (var i = 0; i < 20000 && c.match!.phase != Phase.finished; i++) {
+      final m = c.match!;
+      switch (m.phase) {
+        case Phase.board:
+          c.botStep();
+        case Phase.wheel:
+          c.confirmGame(c.wheelGames.first.id);
+        case Phase.play:
+          c.submitResults([for (final p in m.players) p.id]..shuffle());
+        case Phase.summary:
+          c.nextRound();
+        case Phase.finished:
+          break;
       }
     }
-
-    await t.tap(find.text('Бросить кубик'));
-    await run();
-    c.moveTo(c.moveTargets.first);
-    await run();
-    // подсветка остановилась, когда ходить некуда
-    expect(t.binding.hasScheduledFrame, false);
-
-    c.match!.phase = Phase.wheel;
-    c.match!.waterId = c.match!.order.last;
-    c.updateSettings((_) {});
-    await run();
-    await t.ensureVisible(find.text('Крутить колесо'));
-    await t.pump();
-    await t.tap(find.text('Крутить колесо'));
-    await run();
-    expect(find.text('Играем'), findsOneWidget);
-
-    c.finishMatchNow();
-    await run();
-    expect(find.text('Победитель'), findsOneWidget);
-    expect(t.takeException(), isNull);
+    expect(c.match!.phase, Phase.finished);
   });
+
+  for (final size in const [Size(568, 320), Size(915, 412)]) {
+    testWidgets('альбомные экраны без переполнений $size', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final c = await make(players: 4);
+      for (final p in c.match!.players) {
+        p.cards = [...CardType.values];
+      }
+      await t.pumpWidget(
+          ChangeNotifierProvider.value(value: c, child: const PartyApp()));
+      await t.pump();
+      c.rollMove();
+      await t.pump(const Duration(seconds: 1));
+      c.moveTo(c.moveTargets.first);
+      await t.pump(const Duration(seconds: 1));
+      c.submitResults([...c.match!.order]);
+      await t.pump(const Duration(seconds: 1));
+      c.leaveToMenu();
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('Мини-игры'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Играть'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Забег'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Старт'));
+      for (var i = 0; i < 100; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
 }

@@ -11,47 +11,6 @@ import '../theme.dart';
 bool noMotion(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-/// Появление блока: выезжает снизу. [index] задаёт очередь.
-class Appear extends StatelessWidget {
-  const Appear({super.key, this.index = 0, required this.child});
-  final int index;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (noMotion(context)) return child;
-    final wait = min(index, 8) * 60;
-    final total = 320 + wait;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: total),
-      curve: Interval(wait / total, 1, curve: Curves.easeOutBack),
-      child: child,
-      builder: (_, v, c) => Transform.translate(
-        offset: Offset(0, (1 - v) * 24),
-        // Opacity с 1.0 ничего не стоит, слой нужен только во время появления.
-        child: Opacity(opacity: v.clamp(0, 1), child: c),
-      ),
-    );
-  }
-}
-
-/// Число, которое «докручивается» до нового значения.
-class CountUp extends StatelessWidget {
-  const CountUp(this.value, {super.key, this.style, this.prefix = ''});
-  final int value;
-  final TextStyle? style;
-  final String prefix;
-
-  @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(end: value.toDouble()),
-    duration: Duration(milliseconds: noMotion(context) ? 0 : 600),
-    curve: Curves.easeOut,
-    builder: (_, v, __) => Text('$prefix${v.round()}', style: style),
-  );
-}
-
 /// Выпрыгивает при появлении (кубок, выпавшая игра).
 class PopIn extends StatelessWidget {
   const PopIn({super.key, required this.child});
