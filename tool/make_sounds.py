@@ -50,6 +50,8 @@ sounds = {
     "jump": tone(300, 0.18, 700, vol=0.45, decay=2),
     "shot": noise(0.25, 0.9, 10, 2),
     "tap": tone(240, 0.05, 180, vol=0.4),
+    "turn": seq(tone(587, 0.09, decay=2), tone(880, 0.22, decay=3)),
+    "appear": seq(*[tone(f, 0.07, decay=1.5) for f in (659, 831, 988, 1319)], tone(1661, 0.3, decay=3)),
 }
 
 for name, y in sounds.items():

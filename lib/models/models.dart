@@ -8,26 +8,25 @@ enum CardType { teleport, fighter, medkit, dice, shield }
 
 extension CardInfo on CardType {
   String get title => switch (this) {
-        CardType.teleport => 'Телепорт',
-        CardType.fighter => 'Истребитель',
-        CardType.medkit => 'Аптечка',
-        CardType.dice => 'Кубик',
-        CardType.shield => 'Щит',
-      };
+    CardType.teleport => 'Телепорт',
+    CardType.fighter => 'Истребитель',
+    CardType.medkit => 'Аптечка',
+    CardType.dice => 'Кубик',
+    CardType.shield => 'Щит',
+  };
 
   String get rule => switch (this) {
-        CardType.teleport => 'Меняет местами на поле вас и выбранного игрока.',
-        CardType.fighter => 'Соперник теряет 1 жизнь.',
-        CardType.medkit => 'Восполняет 1 жизнь.',
-        CardType.dice => 'Даёт сходить ещё раз.',
-        CardType.shield => 'До конца раунда один раз спасает от урона.',
-      };
+    CardType.teleport => 'Вы и выбранный игрок меняетесь местами на карте.',
+    CardType.fighter => 'Соперник теряет 1 жизнь.',
+    CardType.medkit => 'Восполняет 1 жизнь.',
+    CardType.dice => 'Даёт сходить ещё раз.',
+    CardType.shield => 'Один раз спасает от урона до вашего следующего хода.',
+  };
 
-  bool get needsTarget =>
-      this == CardType.teleport || this == CardType.fighter;
+  bool get needsTarget => this == CardType.teleport || this == CardType.fighter;
 }
 
-enum Phase { board, wheel, play, summary, finished }
+enum Phase { board, wheel, play, results, summary, finished }
 
 class Settings {
   Settings({
@@ -37,9 +36,6 @@ class Settings {
     this.chestCost = 50,
     List<int>? placePoints,
     this.cardWinners = 2,
-    this.noRepeat = true,
-    this.diceCount = 1,
-    this.stopAtChest = true,
     this.loseCardsOnDeath = true,
   }) : placePoints = placePoints ?? [20, 15, 10, 5, 0, 0];
 
@@ -51,43 +47,30 @@ class Settings {
 
   /// Сколько лучших мест после игры берут карточку из колоды.
   int cardWinners;
-  bool noRepeat;
-
-  /// Сколько кубиков бросает приложение: 1 или 2.
-  int diceCount;
-
-  /// Можно ли остановиться на сундуке, не доходя все шаги.
-  bool stopAtChest;
   bool loseCardsOnDeath;
 
   int pointsForPlace(int index) =>
       index < placePoints.length ? placePoints[index] : placePoints.last;
 
   Map<String, dynamic> toJson() => {
-        'maxLives': maxLives,
-        'respawnLives': respawnLives,
-        'chestsToWin': chestsToWin,
-        'chestCost': chestCost,
-        'placePoints': placePoints,
-        'cardWinners': cardWinners,
-        'noRepeat': noRepeat,
-        'diceCount': diceCount,
-        'stopAtChest': stopAtChest,
-        'loseCardsOnDeath': loseCardsOnDeath,
-      };
+    'maxLives': maxLives,
+    'respawnLives': respawnLives,
+    'chestsToWin': chestsToWin,
+    'chestCost': chestCost,
+    'placePoints': placePoints,
+    'cardWinners': cardWinners,
+    'loseCardsOnDeath': loseCardsOnDeath,
+  };
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
-        maxLives: j['maxLives'] as int? ?? 3,
-        respawnLives: j['respawnLives'] as int? ?? 3,
-        chestsToWin: j['chestsToWin'] as int? ?? 3,
-        chestCost: j['chestCost'] as int? ?? 50,
-        placePoints: (j['placePoints'] as List?)?.cast<int>().toList(),
-        cardWinners: j['cardWinners'] as int? ?? 2,
-        noRepeat: j['noRepeat'] as bool? ?? true,
-        diceCount: j['diceCount'] as int? ?? 1,
-        stopAtChest: j['stopAtChest'] as bool? ?? true,
-        loseCardsOnDeath: j['loseCardsOnDeath'] as bool? ?? true,
-      );
+    maxLives: j['maxLives'] as int? ?? 3,
+    respawnLives: j['respawnLives'] as int? ?? 3,
+    chestsToWin: j['chestsToWin'] as int? ?? 3,
+    chestCost: j['chestCost'] as int? ?? 50,
+    placePoints: (j['placePoints'] as List?)?.cast<int>().toList(),
+    cardWinners: j['cardWinners'] as int? ?? 2,
+    loseCardsOnDeath: j['loseCardsOnDeath'] as bool? ?? true,
+  );
 }
 
 class Player {
@@ -100,18 +83,20 @@ class Player {
     this.chests = 0,
     this.deaths = 0,
     this.position = Board.start,
+    this.prev = -1,
     List<CardType>? cards,
     this.shield = false,
     this.extraTurns = 0,
-    this.bot = false,
   }) : cards = cards ?? [];
 
   /// Клетка поля, карточки на руках и их действия (только игра на экране).
   int position;
+
+  /// Клетка, с которой пришли: назад идти нельзя и в следующий ход.
+  int prev;
   List<CardType> cards;
   bool shield;
   int extraTurns;
-  final bool bot;
 
   final String id;
   String name;
@@ -122,36 +107,36 @@ class Player {
   int deaths;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'color': color,
-        'lives': lives,
-        'points': points,
-        'chests': chests,
-        'deaths': deaths,
-        'position': position,
-        'cards': [for (final c in cards) c.name],
-        'shield': shield,
-        'extraTurns': extraTurns,
-        'bot': bot,
-      };
+    'id': id,
+    'name': name,
+    'color': color,
+    'lives': lives,
+    'points': points,
+    'chests': chests,
+    'deaths': deaths,
+    'position': position,
+    'prev': prev,
+    'cards': [for (final c in cards) c.name],
+    'shield': shield,
+    'extraTurns': extraTurns,
+  };
 
   factory Player.fromJson(Map<String, dynamic> j) => Player(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        color: j['color'] as int,
-        lives: j['lives'] as int,
-        points: j['points'] as int? ?? 0,
-        chests: j['chests'] as int? ?? 0,
-        deaths: j['deaths'] as int? ?? 0,
-        position: j['position'] as int? ?? Board.start,
-        cards: (j['cards'] as List?)
-            ?.map((e) => CardType.values.byName(e as String))
-            .toList(),
-        shield: j['shield'] as bool? ?? false,
-        extraTurns: j['extraTurns'] as int? ?? 0,
-        bot: j['bot'] as bool? ?? false,
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    color: j['color'] as int,
+    lives: j['lives'] as int,
+    points: j['points'] as int? ?? 0,
+    chests: j['chests'] as int? ?? 0,
+    deaths: j['deaths'] as int? ?? 0,
+    position: j['position'] as int? ?? Board.start,
+    prev: j['prev'] as int? ?? -1,
+    cards: (j['cards'] as List?)
+        ?.map((e) => CardType.values.byName(e as String))
+        .toList(),
+    shield: j['shield'] as bool? ?? false,
+    extraTurns: j['extraTurns'] as int? ?? 0,
+  );
 }
 
 class ResultLine {
@@ -159,18 +144,35 @@ class ResultLine {
     required this.playerId,
     required this.place,
     required this.points,
+    this.item,
+    this.lostLife = false,
+    this.shielded = false,
   });
   final String playerId;
   final int place;
   final int points;
+  final CardType? item;
+  final bool lostLife;
+  final bool shielded;
 
-  Map<String, dynamic> toJson() =>
-      {'playerId': playerId, 'place': place, 'points': points};
+  Map<String, dynamic> toJson() => {
+    'playerId': playerId,
+    'place': place,
+    'points': points,
+    'item': item?.name,
+    'lostLife': lostLife,
+    'shielded': shielded,
+  };
   factory ResultLine.fromJson(Map<String, dynamic> j) => ResultLine(
-        playerId: j['playerId'] as String,
-        place: j['place'] as int,
-        points: j['points'] as int,
-      );
+    playerId: j['playerId'] as String,
+    place: j['place'] as int,
+    points: j['points'] as int,
+    item: j['item'] == null
+        ? null
+        : CardType.values.byName(j['item'] as String),
+    lostLife: j['lostLife'] as bool? ?? false,
+    shielded: j['shielded'] as bool? ?? false,
+  );
 }
 
 class Match {
@@ -180,19 +182,21 @@ class Match {
     this.phase = Phase.board,
     List<String>? order,
     this.gameId,
-    this.lastGameId,
-    this.waterId,
+    List<String>? played,
     List<ResultLine>? results,
     this.winnerId,
     List<String>? log,
     this.turn = 0,
     this.dice,
+    this.stepsLeft = 0,
     this.moved = false,
+    this.offer = false,
     this.chestNo = 1,
     this.event,
-  })  : order = order ?? [],
-        results = results ?? [],
-        log = log ?? [];
+  }) : order = order ?? [],
+       played = played ?? [],
+       results = results ?? [],
+       log = log ?? [];
 
   final List<Player> players;
   int round;
@@ -200,20 +204,23 @@ class Match {
   List<String> order;
 
   String? gameId;
-  String? lastGameId;
 
-  /// Кто сходил последним в этом раунде.
-  String? waterId;
+  /// Уже выпадавшие игры: повторов нет, пока не сыграны все.
+  List<String> played;
   List<ResultLine> results;
   String? winnerId;
   List<String> log;
 
   /// Чей ход по полю: номер в [order].
   int turn;
-  List<int>? dice;
+  int? dice;
+  int stepsLeft;
   bool moved;
 
-  /// Точка 1..6, на которой сейчас стоит сундук.
+  /// Игрок у клада и решает, открывать ли его.
+  bool offer;
+
+  /// Точка 1..6, на которой сейчас стоит клад.
   int chestNo;
 
   /// Что случилось на последнем ходу.
@@ -221,45 +228,50 @@ class Match {
 
   Player get current => byId(order[turn]);
 
+  /// Кубик брошен, фишка ещё идёт.
+  bool get walking => dice != null && !moved;
+
   Player byId(String id) => players.firstWhere((p) => p.id == id);
 
   Map<String, dynamic> toJson() => {
-        'players': players.map((e) => e.toJson()).toList(),
-        'round': round,
-        'phase': phase.name,
-        'order': order,
-        'gameId': gameId,
-        'lastGameId': lastGameId,
-        'waterId': waterId,
-        'results': results.map((e) => e.toJson()).toList(),
-        'winnerId': winnerId,
-        'log': log,
-        'turn': turn,
-        'dice': dice,
-        'moved': moved,
-        'chestNo': chestNo,
-        'event': event,
-      };
+    'players': players.map((e) => e.toJson()).toList(),
+    'round': round,
+    'phase': phase.name,
+    'order': order,
+    'gameId': gameId,
+    'played': played,
+    'results': results.map((e) => e.toJson()).toList(),
+    'winnerId': winnerId,
+    'log': log,
+    'turn': turn,
+    'dice': dice,
+    'stepsLeft': stepsLeft,
+    'moved': moved,
+    'offer': offer,
+    'chestNo': chestNo,
+    'event': event,
+  };
 
   factory Match.fromJson(Map<String, dynamic> j) => Match(
-        players: (j['players'] as List)
-            .map((e) => Player.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        round: j['round'] as int,
-        phase: Phase.values.byName(j['phase'] as String),
-        order: (j['order'] as List).cast<String>().toList(),
-        gameId: j['gameId'] as String?,
-        lastGameId: j['lastGameId'] as String?,
-        waterId: j['waterId'] as String?,
-        results: (j['results'] as List)
-            .map((e) => ResultLine.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        winnerId: j['winnerId'] as String?,
-        log: (j['log'] as List).cast<String>().toList(),
-        turn: j['turn'] as int? ?? 0,
-        dice: (j['dice'] as List?)?.cast<int>().toList(),
-        moved: j['moved'] as bool? ?? false,
-        chestNo: j['chestNo'] as int? ?? 1,
-        event: j['event'] as String?,
-      );
+    players: (j['players'] as List)
+        .map((e) => Player.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    round: j['round'] as int,
+    phase: Phase.values.byName(j['phase'] as String),
+    order: (j['order'] as List).cast<String>().toList(),
+    gameId: j['gameId'] as String?,
+    played: (j['played'] as List).cast<String>().toList(),
+    results: (j['results'] as List)
+        .map((e) => ResultLine.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    winnerId: j['winnerId'] as String?,
+    log: (j['log'] as List).cast<String>().toList(),
+    turn: j['turn'] as int,
+    dice: j['dice'] as int?,
+    stepsLeft: j['stepsLeft'] as int,
+    moved: j['moved'] as bool,
+    offer: j['offer'] as bool,
+    chestNo: j['chestNo'] as int,
+    event: j['event'] as String?,
+  );
 }

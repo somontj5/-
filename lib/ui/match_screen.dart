@@ -4,20 +4,18 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../art/stickman.dart';
-import '../games/arena.dart';
-import '../games/games.dart';
 import '../models/board.dart';
 import '../models/models.dart';
 import '../sfx.dart';
 import '../state/app_controller.dart';
 import '../theme.dart';
 import 'backdrop.dart';
-import 'board_view.dart';
 import 'dice.dart';
-import 'fx.dart';
-import 'game_screen.dart';
 import 'home_screen.dart';
+import 'hud.dart';
+import 'items.dart';
+import 'map_view.dart';
+import 'phases.dart';
 
 /// Большая игра.
 class MatchScreen extends StatefulWidget {
@@ -28,23 +26,29 @@ class MatchScreen extends StatefulWidget {
 }
 
 class _MatchScreenState extends State<MatchScreen> {
-  late final Timer _bots;
-
-  @override
-  void initState() {
-    super.initState();
-    _bots = Timer.periodic(const Duration(milliseconds: 1100), (_) {
-      // пока открыт диалог или другой экран, боты ждут
-      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
-        context.read<AppController>().botStep();
-      }
-    });
-  }
+  Timer? _walk;
 
   @override
   void dispose() {
-    _bots.cancel();
+    _walk?.cancel();
     super.dispose();
+  }
+
+  /// Пока дорога одна, фишка идёт сама, шаг за шагом.
+  void _schedule(AppController ctrl, Match m) {
+    if (_walk != null || ctrl.stepOptions.length != 1) return;
+    // первый шаг — когда кубик докрутится
+    final first = m.stepsLeft == m.dice;
+    _walk = Timer(Duration(milliseconds: first ? 950 : 320), () {
+      _walk = null;
+      if (!mounted) return;
+      // пока открыт диалог, фишка ждёт
+      if (ModalRoute.of(context)?.isCurrent ?? false) {
+        ctrl.autoStep();
+      } else {
+        setState(() {});
+      }
+    });
   }
 
   @override
@@ -52,442 +56,329 @@ class _MatchScreenState extends State<MatchScreen> {
     final ctrl = context.watch<AppController>();
     final m = ctrl.match;
     if (m == null) return const SizedBox.shrink();
-    ctrl.takeNotices(); // всё важное видно в строке событий
+    if (m.phase == Phase.board) _schedule(ctrl, m);
+    final notices = ctrl.takeNotices();
+
+    final Widget screen = switch (m.phase) {
+      Phase.board => _board(ctrl, m),
+      Phase.wheel => Backdrop(
+        dim: 0.65,
+        child: GameReel(key: ValueKey(m.round)),
+      ),
+      Phase.play => const Backdrop(dim: 0.65, child: RulesView()),
+      Phase.results => Backdrop(
+        dim: 0.65,
+        child: PlacesView(key: ValueKey('places-${m.round}')),
+      ),
+      Phase.summary => const Backdrop(dim: 0.65, child: AwardsView()),
+      Phase.finished => const Backdrop(child: WinnerView()),
+    };
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) ctrl.leaveToMenu();
       },
-      child: m.phase == Phase.board
-          ? Meadow(child: _board(ctrl, m))
-          : Backdrop(
-              child: switch (m.phase) {
-                Phase.board => const SizedBox.shrink(),
-                Phase.wheel => _Roulette(key: ValueKey(m.round)),
-                Phase.play => _play(ctrl, m),
-                Phase.summary => _summary(ctrl, m),
-                Phase.finished => _finished(ctrl, m),
-              },
-            ),
-    );
-  }
-
-  /// Карта на весь экран: игроки с четырёх сторон, управление — в пустотах карты.
-  Widget _board(AppController ctrl, Match m) {
-    return LayoutBuilder(builder: (context, box) {
-      final side = (box.maxWidth * 0.085).clamp(60.0, 100.0);
-      final bar = (box.maxHeight * 0.105).clamp(34.0, 52.0);
-      final map = Rect.fromLTRB(
-          side, bar, box.maxWidth - side, box.maxHeight - bar);
-      final w = map.width / Board.columns;
-      final h = map.height / Board.rows;
-
-      /// Свободное место внутри карты: [cols] клеток в ширину, две в высоту.
-      Widget hole(int x, int y, int cols, Widget child) => Positioned.fromRect(
-            rect: Rect.fromLTWH(
-                    map.left + x * w, map.top + y * h, cols * w, 2 * h)
-                .deflate(5),
-            child: FittedBox(child: child),
-          );
-
-      // порядок сторон: низ, верх, лево, право
-      final seats = [
-        Rect.fromLTRB(map.left, map.bottom, map.right, box.maxHeight),
-        Rect.fromLTRB(map.left, 0, map.right, map.top),
-        Rect.fromLTRB(0, map.top, map.left, map.bottom),
-        Rect.fromLTRB(map.right, map.top, box.maxWidth, map.bottom),
-      ];
-      final p = m.current;
-
-      return Stack(
+      child: Stack(
         children: [
-          Positioned.fromRect(
-            rect: map,
-            child: BoardView(
-              match: m,
-              targets: p.bot ? const {} : ctrl.moveTargets,
-              onTap: ctrl.moveTo,
+          Positioned.fill(child: screen),
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: Toasts(incoming: notices),
             ),
           ),
-          for (var i = 0; i < m.players.length; i++)
-            Positioned.fromRect(
-              rect: seats[i],
-              child: Padding(
-                padding: const EdgeInsets.all(3),
-                child: Center(
-                  child: FittedBox(
-                    child: _score(ctrl, m.players[i], m.players[i] == p,
-                        vertical: i >= 2),
-                  ),
-                ),
-              ),
-            ),
-          hole(1, 1, 3, _menu(m)),
-          hole(5, 1, 4, _status(m)),
-          if (!p.bot && p.cards.isNotEmpty) hole(1, 4, 3, _hand(ctrl, p)),
-          hole(5, 4, 4, _actions(ctrl, m)),
         ],
-      );
-    });
-  }
-
-  Widget _menu(Match m) => SizedBox(
-        width: 210,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _small(Icons.home, context.read<AppController>().leaveToMenu),
-                _small(Icons.help, () => showRules(context)),
-                ValueListenableBuilder(
-                  valueListenable: Sfx.on,
-                  builder: (_, on, __) => _small(
-                      on ? Icons.volume_up : Icons.volume_off, Sfx.toggle),
-                ),
-                _small(Icons.close, _quit),
-              ],
-            ),
-            TitleText('Раунд ${m.round}', size: 18),
-          ],
-        ),
-      );
-
-  Widget _status(Match m) {
-    final p = m.current;
-    final dice = m.dice;
-    return Board2D(
-      padding: const EdgeInsets.all(8),
-      child: SizedBox(
-        width: 250,
-        child: Row(
-          children: [
-            if (dice != null)
-              for (final v in dice)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: RollingDice(value: v, size: 46),
-                ),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Ходит ${p.name}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(p.color), fontSize: 16)),
-                  Text(
-                    m.event ??
-                        (dice != null && !p.bot
-                            ? 'Жми на клетку!'
-                            : 'Сундук на точке ${m.chestNo}'),
-                    textAlign: TextAlign.center,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
 
-  Widget _hand(AppController ctrl, Player p) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: SizedBox(
-          width: 320,
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 10,
+  Widget _board(AppController ctrl, Match m) => Scaffold(
+    backgroundColor: const Color(0xFF2A86B8),
+    body: LayoutBuilder(
+      builder: (context, box) {
+        final screen = box.biggest;
+        final safe = MediaQuery.paddingOf(context);
+        final edge = max(safe.left, safe.right);
+        // на экранах у́же 20:9 панели ужимаются, чтобы карта была крупнее
+        final wide = (screen.width * 0.18).clamp(100.0, 176.0);
+        final spare = MapGeometry.spare(screen) - edge;
+        final narrow = (screen.width * 0.135).clamp(96.0, wide);
+        final panel = spare.clamp(narrow, wide);
+        final geo = MapGeometry(screen, panel + edge);
+
+        Widget hole(Rect rect, Widget child) => Positioned.fromRect(
+          rect: rect,
+          child: Center(
+            child: FittedBox(fit: BoxFit.scaleDown, child: child),
+          ),
+        );
+
+        // по кругу: левый верх, правый верх, правый низ, левый низ
+        final n = m.players.length;
+        final leftCount = (n + 1) ~/ 2, rightCount = n - leftCount;
+        Widget seat(int i) {
+          final right = i >= 1 && (n <= 2 || i <= rightCount);
+          // номер сверху вниз в своём столбце
+          final row = right ? i - 1 : (i == 0 ? 0 : n - i);
+          final count = right ? rightCount : leftCount;
+          final y = count == 1 ? -1.0 : -1.0 + 2 * row / (count - 1);
+          final slot = (screen.height - 8) / max(2, count);
+          final top = count == 1
+              ? 4.0
+              : 4 + row * (screen.height - 8 - slot) / (count - 1);
+          return Positioned(
+            left: right ? null : edge + 4,
+            right: right ? edge + 4 : null,
+            top: top,
+            width: panel - 6,
+            height: slot - 3,
+            child: PlayerPanel(
+              player: m.players[i],
+              settings: ctrl.settings,
+              active: m.players[i].id == m.current.id,
+              alignment: Alignment(right ? 1 : -1, y),
+            ),
+          );
+        }
+
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: MapView(
+                geo: geo,
+                match: m,
+                options: ctrl.stepOptions,
+                finishes: ctrl.finishCells,
+                cost: ctrl.settings.chestCost,
+                onStep: ctrl.stepTo,
+              ),
+            ),
+            for (var i = 0; i < n; i++) seat(i),
+            hole(geo.grid(0.45, 0.45, 3.55, 2.55), _turnCard(ctrl, m)),
+            hole(geo.grid(4.45, 0.45, 8.55, 2.55), _roundCard(ctrl, m)),
+            hole(geo.grid(0.45, 3.45, 3.55, 5.55), _menu(ctrl)),
+            hole(geo.grid(4.45, 3.45, 8.55, 5.55), _actions(ctrl, m)),
+            if (m.offer) Positioned.fill(child: _offer(ctrl, m)),
+          ],
+        );
+      },
+    ),
+  );
+
+  Widget _plate({required Widget child, double width = 180}) => Container(
+    width: width,
+    padding: const EdgeInsets.all(7),
+    decoration: BoxDecoration(
+      color: Pal.paper.withValues(alpha: 0.94),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Pal.ink, width: 2.5),
+    ),
+    child: child,
+  );
+
+  Widget _turnCard(AppController ctrl, Match m) {
+    final p = m.current;
+    final hint = m.walking
+        ? (ctrl.stepOptions.length > 1
+              ? 'Развилка! Нажмите, куда идти'
+              : 'Идём... осталось ${m.stepsLeft}')
+        : m.event ??
+              (m.dice == null ? 'Предмет (если нужно) и кубик' : 'Ход сделан');
+    return _plate(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Ходит ${p.name}',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: shade(Color(p.color), 0.1), fontSize: 17),
+          ),
+          Text(
+            hint,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _roundCard(AppController ctrl, Match m) => _plate(
+    width: 170,
+    child: Row(
+      children: [
+        const ItemImage.chest(size: 40),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final c in p.cards.toSet())
-                SizedBox(
-                  width: 156,
-                  child: BigButton(
-                    '${c.title} ×${p.cards.where((e) => e == c).length}',
-                    size: 14,
-                    color: const Color(0xFF9B5DE5),
-                    onTap: ctrl.canUseCard(c) ? () => _card(c) : null,
-                  ),
-                ),
+              Text('Раунд ${m.round}', style: const TextStyle(fontSize: 15)),
+              Text(
+                'Клад на точке ${m.chestNo}',
+                style: const TextStyle(fontSize: 11),
+              ),
+              Text(
+                'Шагов до него: ${Board.distance(m.current.position, Board.chestNode(m.chestNo), prev: m.current.prev)}',
+                style: const TextStyle(fontSize: 11),
+              ),
             ],
           ),
         ),
+      ],
+    ),
+  );
+
+  Widget _menu(AppController ctrl) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _small('menu', Icons.menu, _pause),
+      const SizedBox(width: 4),
+      _small('help', Icons.help, () => showRules(context)),
+      const SizedBox(width: 4),
+      _small('undo', Icons.undo, ctrl.canUndo ? ctrl.undo : null),
+      const SizedBox(width: 4),
+      ValueListenableBuilder(
+        valueListenable: Sfx.on,
+        builder: (_, on, __) => _small(
+          'sound',
+          on ? Icons.volume_up : Icons.volume_off,
+          Sfx.toggle,
+        ),
+      ),
+    ],
+  );
+
+  Widget _small(String key, IconData icon, VoidCallback? onTap) =>
+      IconButton.filled(
+        key: ValueKey(key),
+        style: IconButton.styleFrom(
+          backgroundColor: Pal.ink,
+          disabledBackgroundColor: Pal.ink.withValues(alpha: 0.5),
+        ),
+        icon: Icon(
+          icon,
+          color: onTap == null ? Pal.line : Colors.white,
+          size: 22,
+        ),
+        onPressed: onTap,
       );
 
   Widget _actions(AppController ctrl, Match m) {
     final p = m.current;
     return Padding(
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!p.bot && ctrl.canOpenBoardChest) ...[
-            BigButton('Сундук -${ctrl.chestCost}',
-                size: 18,
-                color: const Color(0xFFD99100),
-                onTap: ctrl.openBoardChest),
+          if (m.dice != null) ...[
+            RollingDice(
+              key: ValueKey('dice-${m.round}-${m.turn}-${m.dice}'),
+              value: m.dice!,
+              size: 52,
+            ),
             const SizedBox(width: 10),
           ],
-          if (p.bot)
-            const BigButton('Ход бота', onTap: null, size: 20)
-          else if (m.dice == null)
-            BigButton('Кубик',
-                icon: Icons.casino, size: 24, onTap: ctrl.rollMove)
-          else
-            BigButton('Дальше',
-                icon: Icons.arrow_forward,
-                size: 22,
-                onTap: m.moved ? ctrl.endTurn : null),
-        ],
-      ),
-    );
-  }
-
-  Widget _small(IconData icon, VoidCallback onTap) => IconButton.filled(
-        style: IconButton.styleFrom(backgroundColor: Pal.ink),
-        icon: Icon(icon, color: Colors.white, size: 22),
-        onPressed: onTap,
-      );
-
-  /// Табличка игрока: жизни, сундуки, очки. Сверху и снизу — строкой,
-  /// по бокам — столбиком.
-  Widget _score(AppController ctrl, Player q, bool active,
-      {required bool vertical}) {
-    Widget stat(IconData icon, Color color, String text) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 2),
-            Text(text, style: const TextStyle(fontSize: 16)),
-          ],
-        );
-    final hearts = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < max(q.lives, ctrl.settings.maxLives); i++)
-          Icon(i < q.lives ? Icons.favorite : Icons.favorite_border,
-              size: 18, color: Pal.danger),
-      ],
-    );
-    final parts = [
-      Stickman(color: q.color, size: vertical ? 48 : 30),
-      Text(q.name, style: TextStyle(color: shade(Color(q.color), 0.2))),
-      hearts,
-      stat(Icons.inventory_2, const Color(0xFFD99100),
-          '${q.chests}/${ctrl.settings.chestsToWin}'),
-      stat(Icons.star, Pal.orange, '${q.points}'),
-      if (q.shield) const Icon(Icons.shield, size: 18, color: Color(0xFF2F7DF6)),
-    ];
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: active ? const Color(0xFFFFE9A8) : Pal.paper,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-            color: active ? Color(q.color) : Pal.ink, width: active ? 4 : 2),
-      ),
-      child: vertical
-          ? Column(mainAxisSize: MainAxisSize.min, children: parts)
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final part in parts)
-                  Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: part),
-              ],
+          if (m.dice == null) ...[
+            BigButton(
+              'Сундучок ${p.cards.length}',
+              size: 15,
+              color: const Color(0xFF9B5DE5),
+              onTap: () => showBag(context, p.id),
             ),
-    );
-  }
-
-  Future<void> _card(CardType card) async {
-    final ctrl = context.read<AppController>();
-    final me = ctrl.match!.current.id;
-    final target = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(card.title),
-        content: Text(card.rule),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
-          if (card.needsTarget)
-            for (final q in ctrl.match!.players.where((q) => q.id != me))
-              BigButton(q.name,
-                  size: 14,
-                  color: Color(q.color),
-                  onTap: () => Navigator.pop(ctx, q.id))
-          else
-            BigButton('Разыграть', onTap: () => Navigator.pop(ctx, me)),
+            const SizedBox(width: 10),
+            BigButton(
+              'Кубик',
+              icon: Icons.casino,
+              size: 24,
+              onTap: ctrl.rollMove,
+            ),
+          ] else if (m.moved)
+            BigButton(
+              'Дальше',
+              icon: Icons.arrow_forward,
+              size: 22,
+              color: const Color(0xFF2DB85A),
+              onTap: m.offer ? null : ctrl.endTurn,
+            ),
         ],
       ),
     );
-    if (target != null) ctrl.useCard(card, targetId: target);
   }
 
-  Future<void> _quit() async {
-    final ctrl = context.read<AppController>();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Закончить партию?'),
-        content: const Text('Она будет удалена.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Отмена')),
-          BigButton('Удалить',
-              color: Pal.danger, onTap: () => Navigator.pop(ctx, true)),
-        ],
-      ),
-    );
-    if (ok == true) ctrl.abandonMatch();
-  }
-
-  Widget _center(List<Widget> children) => Center(
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: children),
-        ),
-      );
-
-  Widget _play(AppController ctrl, Match m) {
-    final game = gameInfo(m.gameId!);
-    return _center([
-      TitleText(game.name, size: 44, color: Pal.gold),
-      const SizedBox(height: 20),
-      BigButton('К игре', icon: game.icon, size: 24, onTap: () async {
-        final rank = await playGame(context, game, [
-          for (final p in m.players) Fighter(p.name, p.color, bot: p.bot),
-        ]);
-        if (rank != null) {
-          ctrl.submitResults([for (final i in rank) m.players[i].id]);
-        }
-      }),
-      const SizedBox(height: 16),
-      BigButton('В меню', color: Pal.danger, onTap: ctrl.leaveToMenu),
-    ]);
-  }
-
-  Widget _summary(AppController ctrl, Match m) {
-    final takers = ctrl.cardTakers.map((p) => p.id).toSet();
-    return _center([
-      const TitleText('Итоги раунда', size: 30),
-      const SizedBox(height: 10),
-      SizedBox(
-        width: 420,
-        child: Board2D(
+  Widget _offer(AppController ctrl, Match m) => ColoredBox(
+    color: Colors.black54,
+    child: Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: _plate(
+          width: 320,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (final r in m.results)
-                Text(
-                  '${r.place}. ${m.byId(r.playerId).name}  +${r.points}'
-                  '${takers.contains(r.playerId) ? '  +карта' : ''}'
-                  '${r.place == m.results.length ? '  -жизнь' : ''}',
-                  style: TextStyle(
-                      fontSize: 20, color: Color(m.byId(r.playerId).color)),
-                ),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 16),
-      BigButton('Следующий раунд', onTap: ctrl.nextRound),
-    ]);
-  }
-
-  Widget _finished(AppController ctrl, Match m) {
-    final winner = m.byId(m.winnerId!);
-    return Confetti(
-      child: SizedBox.expand(
-        child: _center([
-          const TitleText('ПОБЕДА!', size: 54, color: Pal.gold),
-          PopIn(
-              child: Stickman(color: winner.color, size: 150, pose: Pose.cheer)),
-          TitleText(winner.name, size: 30),
-          const SizedBox(height: 14),
-          BigButton('В меню', onTap: ctrl.abandonMatch),
-        ]),
-      ),
-    );
-  }
-}
-
-/// Рулетка выбирает мини-игру: подсветка бегает и замедляется.
-class _Roulette extends StatefulWidget {
-  const _Roulette({super.key});
-
-  @override
-  State<_Roulette> createState() => _RouletteState();
-}
-
-class _RouletteState extends State<_Roulette> {
-  late final List<GameInfo> _games = context.read<AppController>().wheelGames;
-  late int _left = 14 + Random().nextInt(_games.length);
-  int _at = 0;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _spin();
-  }
-
-  void _spin() {
-    _timer = Timer(Duration(milliseconds: _left > 6 ? 90 : 320 - _left * 35), () {
-      if (_left == 0) {
-        context.read<AppController>().confirmGame(_games[_at].id);
-        return;
-      }
-      Sfx.play('tick');
-      setState(() {
-        _left--;
-        _at = (_at + 1) % _games.length;
-      });
-      _spin();
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              const TitleText('Какая игра?', size: 34),
-              const SizedBox(height: 16),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 12,
-                runSpacing: 12,
+              const ItemImage.chest(size: 110),
+              Text(
+                '${m.current.name} нашёл клад!',
+                style: const TextStyle(fontSize: 20),
+              ),
+              Text(
+                'Открыть за ${ctrl.settings.chestCost} ключей? '
+                'Есть ${m.current.points}.',
+                style: const TextStyle(fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (var i = 0; i < _games.length; i++)
-                    SizedBox(
-                      width: 160,
-                      child: Board2D(
-                        color: i == _at ? Pal.gold : Pal.paper,
-                        child: Column(
-                          children: [
-                            Icon(_games[i].icon, size: 36),
-                            Text(_games[i].name),
-                          ],
-                        ),
-                      ),
-                    ),
+                  BigButton(
+                    'Открыть',
+                    color: const Color(0xFFD99100),
+                    onTap: ctrl.openChest,
+                  ),
+                  const SizedBox(width: 12),
+                  BigButton('Мимо', color: Pal.ink, onTap: ctrl.skipChest),
                 ],
               ),
+              const SizedBox(height: 6),
             ],
           ),
         ),
-      );
+      ),
+    ),
+  );
+
+  Future<void> _pause() async {
+    final ctrl = context.read<AppController>();
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: const Text('Пауза'),
+        content: const Text('Партия сохраняется сама.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Играть дальше'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'menu'),
+            child: const Text('В меню'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'quit'),
+            child: const Text(
+              'Удалить партию',
+              style: TextStyle(color: Pal.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (action == 'menu') ctrl.leaveToMenu();
+    if (action == 'quit') ctrl.abandonMatch();
+  }
 }

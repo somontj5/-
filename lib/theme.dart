@@ -20,8 +20,17 @@ class Pal {
     0xFF2F7DF6, // синий
     0xFF2DB85A, // зелёный
     0xFFF5A300, // жёлтый
+    0xFF9B4DE0, // фиолетовый
+    0xFFF0609E, // розовый
   ];
-  static const playerNames = ['Красный', 'Синий', 'Зелёный', 'Жёлтый'];
+  static const playerNames = [
+    'Красный',
+    'Синий',
+    'Зелёный',
+    'Жёлтый',
+    'Фиолет',
+    'Розовый',
+  ];
 }
 
 const titleFont = 'RussoOne';
@@ -30,32 +39,35 @@ Color shade(Color c, [double t = 0.35]) => Color.lerp(c, Colors.black, t)!;
 Color tint(Color c, [double t = 0.25]) => Color.lerp(c, Colors.white, t)!;
 
 ThemeData buildTheme() => ThemeData(
-      useMaterial3: true,
-      fontFamily: titleFont,
-      colorScheme: ColorScheme.fromSeed(seedColor: Pal.orange)
-          .copyWith(surface: Pal.paper, onSurface: Pal.ink),
-      scaffoldBackgroundColor: Pal.sky,
-      dialogTheme: DialogThemeData(
-        backgroundColor: Pal.paper,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Pal.ink, width: 4),
-        ),
-      ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: Pal.ink,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+  useMaterial3: true,
+  fontFamily: titleFont,
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: Pal.orange,
+  ).copyWith(surface: Pal.paper, onSurface: Pal.ink),
+  scaffoldBackgroundColor: Pal.sky,
+  dialogTheme: DialogThemeData(
+    backgroundColor: Pal.paper,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: Pal.ink, width: 4),
+    ),
+  ),
+  snackBarTheme: const SnackBarThemeData(
+    backgroundColor: Pal.ink,
+    behavior: SnackBarBehavior.floating,
+  ),
+);
 
 /// Крупная объёмная кнопка с контуром.
 class BigButton extends StatelessWidget {
-  const BigButton(this.text,
-      {super.key,
-      required this.onTap,
-      this.color = Pal.orange,
-      this.icon,
-      this.size = 18});
+  const BigButton(
+    this.text, {
+    super.key,
+    required this.onTap,
+    this.color = Pal.orange,
+    this.icon,
+    this.size = 18,
+  });
   final String text;
   final VoidCallback? onTap;
   final Color color;
@@ -89,9 +101,11 @@ class BigButton extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             Flexible(
-              child: Text(text,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white, fontSize: size)),
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: size),
+              ),
             ),
           ],
         ),
@@ -102,26 +116,27 @@ class BigButton extends StatelessWidget {
 
 /// Белая табличка с контуром.
 class Board2D extends StatelessWidget {
-  const Board2D(
-      {super.key,
-      required this.child,
-      this.padding = const EdgeInsets.all(12),
-      this.color = Pal.paper});
+  const Board2D({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(12),
+    this.color = Pal.paper,
+  });
   final Widget child;
   final EdgeInsets padding;
   final Color color;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Pal.ink, width: 3),
-          boxShadow: const [
-            BoxShadow(color: Color(0x55000000), offset: Offset(0, 5))
-          ],
-        ),
-        child: child,
-      );
+    padding: padding,
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: Pal.ink, width: 3),
+      boxShadow: const [
+        BoxShadow(color: Color(0x55000000), offset: Offset(0, 5)),
+      ],
+    ),
+    child: child,
+  );
 }

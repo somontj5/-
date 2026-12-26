@@ -18,9 +18,13 @@ class Sfx {
   static Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
     on.value = prefs.getBool(_key) ?? true;
-    await _safe(() => AudioPlayer.global.setAudioContext(
-        AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers)
-            .build()));
+    await _safe(
+      () => AudioPlayer.global.setAudioContext(
+        AudioContextConfig(
+          focus: AudioContextConfigFocus.mixWithOthers,
+        ).build(),
+      ),
+    );
   }
 
   static void toggle() {
@@ -34,16 +38,18 @@ class Sfx {
       Timer(Duration(milliseconds: delayMs), () => play(name));
       return;
     }
-    unawaited(_safe(() async {
-      var p = _players[name];
-      if (p == null) {
-        p = _players[name] = AudioPlayer();
-        // держим звук загруженным, чтобы частые нажатия не запаздывали
-        await p.setReleaseMode(ReleaseMode.stop);
-      }
-      await p.stop();
-      await p.play(AssetSource('sounds/$name.wav'));
-    }));
+    unawaited(
+      _safe(() async {
+        var p = _players[name];
+        if (p == null) {
+          p = _players[name] = AudioPlayer();
+          // держим звук загруженным, чтобы частые нажатия не запаздывали
+          await p.setReleaseMode(ReleaseMode.stop);
+        }
+        await p.stop();
+        await p.play(AssetSource('sounds/$name.wav'));
+      }),
+    );
   }
 
   /// Без звука играть можно, поэтому ошибка плеера игру не роняет.

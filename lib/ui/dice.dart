@@ -13,17 +13,17 @@ class RollingDice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(begin: noMotion(context) ? 1 : 0, end: 1),
-        duration: const Duration(milliseconds: 700),
-        curve: Curves.easeOutCubic,
-        builder: (_, t, __) => Transform.rotate(
-          angle: (1 - t) * 4 * pi,
-          child: DiceFace(
-            value: t > 0.85 ? value : 1 + ((t * 17).floor() + value) % 6,
-            size: size,
-          ),
-        ),
-      );
+    tween: Tween(begin: noMotion(context) ? 1 : 0, end: 1),
+    duration: const Duration(milliseconds: 700),
+    curve: Curves.easeOutCubic,
+    builder: (_, t, __) => Transform.rotate(
+      angle: (1 - t) * 4 * pi,
+      child: DiceFace(
+        value: t > 0.85 ? value : 1 + ((t * 17).floor() + value) % 6,
+        size: size,
+      ),
+    ),
+  );
 }
 
 /// Грань кубика, нарисованная точками.
@@ -42,7 +42,7 @@ class DiceFace extends StatelessWidget {
       Offset(.73, .27),
       Offset(.5, .5),
       Offset(.27, .73),
-      Offset(.73, .73)
+      Offset(.73, .73),
     ],
     6: [
       Offset(.27, .25),
@@ -50,7 +50,7 @@ class DiceFace extends StatelessWidget {
       Offset(.27, .5),
       Offset(.73, .5),
       Offset(.27, .75),
-      Offset(.73, .75)
+      Offset(.73, .75),
     ],
   };
 
@@ -63,9 +63,7 @@ class DiceFace extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(size * 0.22),
         border: Border.all(color: Pal.ink, width: 2),
-        boxShadow: const [
-          BoxShadow(color: Pal.line, offset: Offset(0, 3)),
-        ],
+        boxShadow: const [BoxShadow(color: Pal.line, offset: Offset(0, 3))],
       ),
       child: Stack(
         children: [
@@ -77,7 +75,9 @@ class DiceFace extends StatelessWidget {
                 width: size * 0.14,
                 height: size * 0.14,
                 decoration: const BoxDecoration(
-                    color: Pal.ink, shape: BoxShape.circle),
+                  color: Pal.ink,
+                  shape: BoxShape.circle,
+                ),
               ),
             ),
         ],

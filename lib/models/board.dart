@@ -1,7 +1,18 @@
 /// Игровое поле: та же карта, что и на бумаге, на сетке 10 × 7.
 library;
 
-enum Cell { start, checkpoint, empty, plus1, plus2, minus1, minus2, card, damage, chest }
+enum Cell {
+  start,
+  checkpoint,
+  empty,
+  plus1,
+  plus2,
+  minus1,
+  minus2,
+  card,
+  damage,
+  chest,
+}
 
 class BoardNode {
   const BoardNode(this.id, this.x, this.y, this.cell, [this.chestNo]);
@@ -54,7 +65,15 @@ class Board {
         final ch = _map[y][x];
         if (ch == '.') continue;
         final no = int.tryParse(ch);
-        out.add(BoardNode(out.length, x, y, no != null ? Cell.chest : _cells[ch]!, no));
+        out.add(
+          BoardNode(
+            out.length,
+            x,
+            y,
+            no != null ? Cell.chest : _cells[ch]!,
+            no,
+          ),
+        );
       }
     }
     return out;
@@ -65,15 +84,21 @@ class Board {
     for (final a in nodes)
       [
         for (final b in nodes)
-          if ((a.x - b.x).abs() + (a.y - b.y).abs() == 1) b.id
-      ]
+          if ((a.x - b.x).abs() + (a.y - b.y).abs() == 1) b.id,
+      ],
   ];
 
   static int chestNode(int no) => nodes.firstWhere((n) => n.chestNo == no).id;
 
-  /// Куда можно прийти ровно за [steps] шагов без разворота назад.
-  /// Если путь идёт через [stopAt], там разрешено остановиться раньше.
-  static Set<int> reachable(int from, int steps, {int? stopAt}) {
+  /// Куда можно шагнуть с [at], если пришли с [prev]: назад нельзя.
+  /// prev = -1 — направление свободное (старт, телепорт, возрождение).
+  static List<int> nexts(int at, int prev) => [
+    for (final n in links[at])
+      if (n != prev) n,
+  ];
+
+  /// Где можно закончить ход, пройдя ровно [steps] шагов без разворота.
+  static Set<int> reachable(int from, int steps, {int prev = -1}) {
     final out = <int>{};
     final seen = <(int, int, int)>{};
     void walk(int node, int prev, int left) {
@@ -82,35 +107,28 @@ class Board {
         out.add(node);
         return;
       }
-      for (final next in links[node]) {
-        if (next == prev) continue;
-        if (next == stopAt) out.add(next);
+      for (final next in nexts(node, prev)) {
         walk(next, node, left - 1);
       }
     }
 
-    walk(from, -1, steps);
+    walk(from, prev, steps);
     return out;
   }
 
-  /// Путь ровно в [steps] шагов без разворота — для анимации фишки.
-  /// Короче, если игрок остановился на сундуке раньше. null — пути нет.
-  static List<int>? path(int from, int to, int steps) {
-    List<int>? walk(int node, int prev, int left) {
-      if (left == 0) return node == to ? [node] : null;
-      for (final next in links[node]) {
-        if (next == prev) continue;
-        final tail = walk(next, node, left - 1);
-        if (tail != null) return [node, ...tail];
-      }
-      return null;
+  /// Сколько шагов до [to] с учётом запрета разворота.
+  static int distance(int from, int to, {int prev = -1}) {
+    var front = [(from, prev)];
+    final seen = {...front};
+    for (var d = 0; front.isNotEmpty; d++) {
+      if (front.any((s) => s.$1 == to)) return d;
+      front = [
+        for (final (node, p) in front)
+          for (final next in nexts(node, p))
+            if (seen.add((next, node))) (next, node),
+      ];
     }
-
-    for (var n = steps; n > 0; n--) {
-      final found = walk(from, -1, n);
-      if (found != null) return found;
-    }
-    return null;
+    return -1;
   }
 
   static int nearestCheckpoint(int from) {
@@ -123,7 +141,7 @@ class Board {
       front = [
         for (final n in front)
           for (final next in links[n])
-            if (visited.add(next)) next
+            if (visited.add(next)) next,
       ];
     }
     return start;
