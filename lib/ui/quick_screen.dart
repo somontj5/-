@@ -23,6 +23,21 @@ class _QuickScreenState extends State<QuickScreen> {
     if (rank != null && mounted) setState(() => _wins[rank.first]++);
   }
 
+  Widget _tile(GameInfo g) => GestureDetector(
+        onTap: () => _play(g),
+        child: Board2D(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              children: [
+                Icon(g.icon, size: 48, color: Pal.orange),
+                Text(g.name, style: const TextStyle(fontSize: 20)),
+              ],
+            ),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Backdrop(
@@ -47,32 +62,27 @@ class _QuickScreenState extends State<QuickScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Expanded(
-            child: GridView.extent(
-              maxCrossAxisExtent: 220,
-              childAspectRatio: 1.5,
-              mainAxisSpacing: 14,
-              crossAxisSpacing: 14,
-              padding: const EdgeInsets.only(bottom: 10),
-              children: [
-                for (final g in allGames)
-                  GestureDetector(
-                    onTap: () => _play(g),
-                    child: Board2D(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Column(
-                          children: [
-                            Icon(g.icon, size: 48, color: Pal.orange),
-                            Text(g.name, style: const TextStyle(fontSize: 20)),
-                          ],
+          // все игры видны сразу: два ряда по четыре, без прокрутки
+          for (var row = 0; row < allGames.length; row += 4)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var k = row; k < row + 4; k++)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                          child: k < allGames.length
+                              ? _tile(allGames[k])
+                              : const SizedBox.shrink(),
                         ),
                       ),
-                    ),
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
-          ),
         ],
       ),
     );

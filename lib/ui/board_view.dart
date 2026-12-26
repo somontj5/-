@@ -8,11 +8,12 @@ import 'package:flutter/material.dart';
 
 import '../models/board.dart';
 import '../models/models.dart';
+import '../sfx.dart';
 import '../art/stickman.dart';
 import '../theme.dart';
 import 'fx.dart';
 
-/// Поле 10 × 7 на весь альбомный экран.
+/// Поле 10 × 7: занимает всё отведённое место.
 class BoardView extends StatefulWidget {
   const BoardView({
     super.key,
@@ -100,24 +101,21 @@ class _BoardViewState extends State<BoardView>
       builder: (context, box) {
         final w = box.maxWidth / Board.columns;
         final h = box.maxHeight / Board.rows;
-        final u = min(w, h);
         Offset corner(int id) =>
             Offset(Board.nodes[id].x * w, Board.nodes[id].y * h);
 
-        // фишки на одной клетке расходятся по местам
+        // фишки мелкие: все четыре встают в клетке в ряд, не перекрываясь
+        final slot = w * 0.23;
+        final man = min(h * 0.46, slot * 1.35);
         final spots = <String, Offset>{};
-        final sizes = <String, double>{};
         for (final p in match.players) {
           final here =
               match.players.where((q) => q.position == p.position).toList();
-          final man = u * (here.length > 2 ? 0.66 : 0.85);
           final i = here.indexOf(p);
-          final step = min(man * 0.55, w / max(1, here.length));
           spots[p.id] = Offset(
-            w / 2 + (i - (here.length - 1) / 2) * step - man / 2,
-            h - man - 2,
+            w / 2 + (i - (here.length - 1) / 2) * slot - man / 2,
+            h - man - 4,
           );
-          sizes[p.id] = man;
         }
         // ходящий рисуется поверх остальных
         final order = [...match.players]
@@ -148,7 +146,7 @@ class _BoardViewState extends State<BoardView>
                           height: h,
                           child: Padding(
                             padding: const EdgeInsets.all(3),
-                            child: _cell(n, u),
+                            child: _cell(n, min(w, h * 1.3)),
                           ),
                         ),
                     ],
@@ -176,7 +174,7 @@ class _BoardViewState extends State<BoardView>
                   path: _paths[p.id]!,
                   corner: corner,
                   spot: spots[p.id]!,
-                  size: sizes[p.id]!,
+                  size: man,
                   color: p.color,
                   active: p.id == match.current.id,
                 ),
@@ -197,8 +195,8 @@ class _BoardViewState extends State<BoardView>
       Cell.empty => (blank, null, ''),
       Cell.plus1 => (const Color(0xFF2FAE5B), null, '+1'),
       Cell.plus2 => (const Color(0xFF1F9150), null, '+2'),
-      Cell.minus1 => (const Color(0xFFE2673D), null, '−1'),
-      Cell.minus2 => (const Color(0xFFC94A2C), null, '−2'),
+      Cell.minus1 => (const Color(0xFFE2673D), null, '-1'),
+      Cell.minus2 => (const Color(0xFFC94A2C), null, '-2'),
       Cell.card => (const Color(0xFFB04FD0), Icons.card_giftcard, ''),
       Cell.damage => (const Color(0xFFD93654), Icons.heart_broken, ''),
       Cell.chest =>
@@ -226,20 +224,22 @@ class _BoardViewState extends State<BoardView>
         child: InkWell(
           borderRadius: radius,
           onTap: target ? () => widget.onTap(n.id) : null,
-          child: Center(
+          child: FractionallySizedBox(
+            alignment: Alignment.topCenter,
+            heightFactor: 0.56,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Column(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (icon != null) Icon(icon, size: w * 0.34, color: fg),
+                  if (icon != null) Icon(icon, size: w * 0.36, color: fg),
                   if (text.isNotEmpty)
                     Text(
                       text,
                       style: TextStyle(
                         fontFamily: titleFont,
                         color: fg,
-                        fontSize: w * (icon == null ? 0.34 : 0.2),
+                        fontSize: w * (icon == null ? 0.36 : 0.28),
                       ),
                     ),
                 ],
@@ -279,7 +279,14 @@ class _TokenState extends State<_Token> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
     value: 1,
-  );
+  )..addListener(_stepSound);
+  int _step = 0;
+
+  void _stepSound() {
+    final step = (_c.value * (widget.path.length - 1)).floor();
+    if (step > _step) Sfx.play('step');
+    _step = step;
+  }
 
   @override
   void didUpdateWidget(_Token old) {
@@ -293,6 +300,7 @@ class _TokenState extends State<_Token> with SingleTickerProviderStateMixin {
     _c.duration = Duration(
       milliseconds: steps == 1 ? 450 : min(230 * steps, 2000),
     );
+    _step = 0;
     _c.forward(from: 0);
   }
 
@@ -420,6 +428,21 @@ class _Piece extends CustomPainter {
         Paint()..color = active ? Colors.white : const Color(0x55000000));
     drawStickman(canvas, feet, size.height * 0.92, color,
         pose: active ? Pose.cheer : Pose.stand);
+    if (active) {
+      // жёлтый указатель над тем, кто ходит
+      final mark = Path()
+        ..moveTo(size.width * 0.32, -size.height * 0.3)
+        ..lineTo(size.width * 0.68, -size.height * 0.3)
+        ..lineTo(size.width * 0.5, -size.height * 0.04)
+        ..close();
+      canvas.drawPath(mark, Paint()..color = Pal.gold);
+      canvas.drawPath(
+          mark,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = Pal.ink);
+    }
   }
 
   @override

@@ -24,6 +24,39 @@ class Backdrop extends StatelessWidget {
       );
 }
 
+/// Лужайка под картой: заливает весь экран, включая вырез камеры.
+class Meadow extends StatelessWidget {
+  const Meadow({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Pal.grass,
+        body: CustomPaint(
+          painter: const _Tufts(),
+          child: SafeArea(child: child),
+        ),
+      );
+}
+
+class _Tufts extends CustomPainter {
+  const _Tufts();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = Pal.grassDark.withValues(alpha: 0.35);
+    for (var i = 0; i < 70; i++) {
+      // равномерная «случайная» россыпь кустиков
+      final at = Offset(
+          size.width * ((i * 0.618) % 1), size.height * ((i * 0.381 + 0.1) % 1));
+      canvas.drawOval(
+          Rect.fromCenter(center: at, width: 26, height: 12), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Tufts old) => false;
+}
+
 class _Scene extends CustomPainter {
   const _Scene();
   @override

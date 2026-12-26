@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'sfx.dart';
 import 'state/app_controller.dart';
 import 'theme.dart';
 import 'ui/home_screen.dart';
@@ -14,6 +15,7 @@ Future<void> main() async {
       [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   final prefs = await SharedPreferences.getInstance();
+  await Sfx.init(prefs);
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppController(prefs),

@@ -85,13 +85,16 @@ class _SetupScreenState extends State<SetupScreen> {
                                 ),
                               ),
                               Text(Pal.playerNames[i]),
-                              Text(
-                                switch (_slots[i]) {
-                                  Slot.human => 'ЧЕЛОВЕК',
-                                  Slot.bot => 'БОТ',
-                                  Slot.off => 'НЕТ',
-                                },
-                                style: const TextStyle(fontSize: 22),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  switch (_slots[i]) {
+                                    Slot.human => 'ЧЕЛОВЕК',
+                                    Slot.bot => 'БОТ',
+                                    Slot.off => 'НЕТ',
+                                  },
+                                  style: const TextStyle(fontSize: 22),
+                                ),
                               ),
                             ],
                           ),

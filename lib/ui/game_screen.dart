@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../games/arena.dart';
 import '../games/games.dart';
+import '../sfx.dart';
 import '../theme.dart';
 
 /// Запускает мини-игру. Возвращает номера участников по местам
@@ -27,7 +28,7 @@ class GameScreen extends StatefulWidget {
 class _GameScreenState extends State<GameScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Arena arena = widget.game.create(widget.fighters);
-  late final Ticker _ticker = createTicker(_tick);
+  late final Ticker _ticker;
   final _frame = ValueNotifier(0);
   Duration _last = Duration.zero;
 
@@ -39,6 +40,7 @@ class _GameScreenState extends State<GameScreen>
   @override
   void initState() {
     super.initState();
+    _ticker = createTicker(_tick);
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -62,20 +64,30 @@ class _GameScreenState extends State<GameScreen>
     _last = now;
     if (_paused) return;
     if (_count! > 0) {
+      final before = _count!.ceil();
       _count = _count! - dt;
+      if (_count! <= 0) {
+        Sfx.play('go');
+      } else if (_count!.ceil() != before) {
+        Sfx.play('tick');
+      }
       setState(() {});
       return;
     }
     arena.update(dt);
+    arena.cues.toSet().forEach(Sfx.play);
+    arena.cues.clear();
     _frame.value++;
     if (arena.done) {
       _ticker.stop();
+      Sfx.play('win');
       setState(() {});
     }
   }
 
   void _start() {
     setState(() => _count = 3);
+    Sfx.play('tick');
     _ticker.start();
   }
 
@@ -95,6 +107,11 @@ class _GameScreenState extends State<GameScreen>
           onDown: () {
             if (!_live) return;
             HapticFeedback.selectionClick();
+            Sfx.play(switch (widget.game.id) {
+              'rope' => 'jump',
+              'duel' => 'shot',
+              _ => 'tap',
+            });
             arena.press(i);
           },
           onUp: () => arena.release(i),

@@ -24,6 +24,9 @@ abstract class Arena {
   double time = 0;
   bool done = false;
 
+  /// Звуки, накопившиеся за шаг; экран игры забирает их.
+  final List<String> cues = [];
+
   int get n => fighters.length;
   Color color(int i) => Color(fighters[i].color);
 

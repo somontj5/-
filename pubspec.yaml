@@ -1,7 +1,7 @@
 name: party_quest
 description: "1234 Стикмен Пати: мини-игры на 1–4 игроков и настолка."
 publish_to: 'none'
-version: 3.0.0+5
+version: 3.1.0+6
 
 environment:
   sdk: ^3.9.2
@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  audioplayers: ^6.5.1
   provider: 6.1.5+1
   shared_preferences: 2.5.3
 
@@ -20,6 +21,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/sounds/
   fonts:
     - family: RussoOne
       fonts:

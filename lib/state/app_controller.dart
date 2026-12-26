@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../games/games.dart';
 import '../models/board.dart';
 import '../models/models.dart';
+import '../sfx.dart';
 
 class Notice {
   Notice(this.text, {this.severe = false});
@@ -188,9 +189,10 @@ class AppController extends ChangeNotifier {
       m.winnerId = p.id;
       _note('${p.name} собрал нужное число сундуков и побеждает!', severe: true);
     } else {
-      _note('${p.name} открывает сундук: −$cost оч. '
+      _note('${p.name} открывает сундук: -$cost оч. '
           '(${p.chests}/${settings.chestsToWin}).');
     }
+    Sfx.play(m.phase == Phase.finished ? 'win' : 'chest');
     _commit();
   }
 
@@ -211,6 +213,7 @@ class AppController extends ChangeNotifier {
     match!
       ..dice = rollDice(settings.diceCount)
       ..event = null;
+    Sfx.play('dice');
     _commit();
   }
 
@@ -245,7 +248,7 @@ class AppController extends ChangeNotifier {
         };
         final before = p.points;
         p.points = max(0, p.points + delta);
-        text = '${p.name}: ${delta > 0 ? '+' : '−'}${delta.abs()} оч. '
+        text = '${p.name}: ${delta > 0 ? '+' : '-'}${delta.abs()} оч. '
             '(было $before, стало ${p.points}).';
       case Cell.card:
         text = '${p.name} берёт карточку «${_drawCard(p).title}».';
@@ -267,6 +270,18 @@ class AppController extends ChangeNotifier {
     }
     m.event = text;
     _log(text);
+    final sound = switch (cell.cell) {
+      Cell.plus1 || Cell.plus2 => 'coin',
+      Cell.minus1 || Cell.minus2 => 'bad',
+      Cell.card => 'card',
+      Cell.damage => 'hurt',
+      _ => null,
+    };
+    // звук клетки — когда фишка до неё дойдёт
+    if (sound != null) {
+      final steps = m.dice!.fold(0, (a, b) => a + b);
+      Sfx.play(sound, delayMs: min(230 * steps, 2000));
+    }
     _commit();
   }
 
@@ -351,6 +366,7 @@ class AppController extends ChangeNotifier {
     }
     m.event = text;
     _log(text);
+    Sfx.play(card == CardType.fighter ? 'hurt' : 'card');
     _commit();
   }
 
@@ -382,6 +398,7 @@ class AppController extends ChangeNotifier {
     _snapshot();
     m.gameId = id;
     m.phase = Phase.play;
+    Sfx.play('card');
     _log('Игра: ${gameInfo(id).name}.');
     _commit();
   }
@@ -409,6 +426,7 @@ class AppController extends ChangeNotifier {
     }
     m.lastGameId = m.gameId;
     m.phase = Phase.summary;
+    Sfx.play('win');
     _commit();
   }
 

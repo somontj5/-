@@ -28,7 +28,7 @@ const allGames = <GameInfo>[
       Icons.gps_fixed, DuelArena.new),
   GameInfo('coins', 'Монеты', 'Рывками по стрелке собирай монеты. 30 секунд.',
       Icons.monetization_on, CoinsArena.new),
-  GameInfo('color', 'Какой цвет', 'Жми, только когда слово и цвет совпали. Ошибка: −1 очко.',
+  GameInfo('color', 'Какой цвет', 'Жми, только когда слово и цвет совпали. Ошибка: -1 очко.',
       Icons.palette, ColorArena.new),
 ];
 
@@ -226,7 +226,10 @@ class SumoArena extends DashArena {
     for (var i = 0; i < n; i++) {
       final d = (pos[i] - center);
       // площадка сплюснута по вертикали
-      if (alive(i) && Offset(d.dx, d.dy * 1.15).distance > ring) outAt[i] = time;
+      if (alive(i) && Offset(d.dx, d.dy * 1.15).distance > ring) {
+        outAt[i] = time;
+        cues.add('hurt');
+      }
     }
     if (outAt.where((o) => o == null).length <= 1 || time > 45) done = true;
   }
@@ -290,6 +293,7 @@ class CoinsArena extends DashArena {
       for (var k = 0; k < money.length; k++) {
         if ((money[k] - pos[i]).distance < 70) {
           coins[i]++;
+          cues.add('coin');
           money[k] = _spot();
         }
       }
@@ -377,9 +381,13 @@ class RopeArena extends Arena {
     if (phase >= 1) {
       phase -= 1;
       swings++;
+      cues.add('tick');
       _jumpAt.fillRange(0, n, -1);
       for (var i = 0; i < n; i++) {
-        if (outAt[i] == null && height(i) < 35) outAt[i] = time;
+        if (outAt[i] == null && height(i) < 35) {
+          outAt[i] = time;
+          cues.add('hurt');
+        }
       }
     }
     if (outAt.where((o) => o == null).length <= 1 || time > 60) done = true;
@@ -464,6 +472,7 @@ class FoxArena extends Arena {
       switch (fox) {
         case FoxState.away:
           fox = FoxState.turning;
+          cues.add('bad');
           _left = 0.6;
           for (var i = 0; i < n; i++) {
             // иногда бот зевает
@@ -483,6 +492,7 @@ class FoxArena extends Arena {
       if (fox == FoxState.looking) {
         x[i] = 0;
         caught[i] = 0.8;
+        cues.add('hurt');
       } else {
         x[i] += dt * 0.13;
         if (x[i] >= 1) {
@@ -604,7 +614,10 @@ class DuelArena extends Arena {
     if (!fire) {
       _wait -= dt;
       if (locked.every((l) => l)) _show = 1.2;
-      if (_wait <= 0) since = 0;
+      if (_wait <= 0) {
+        since = 0;
+        cues.add('go');
+      }
     } else {
       since += dt;
       if (since > 2 || locked.every((l) => l)) _show = 1.2;
@@ -696,6 +709,7 @@ class ColorArena extends Arena {
       return;
     }
     card++;
+    cues.add('tick');
     word = rng.nextInt(4);
     ink = rng.nextDouble() < 0.4 ? word : (word + 1 + rng.nextInt(3)) % 4;
     _left = 1.7;

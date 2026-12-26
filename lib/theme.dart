@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'sfx.dart';
+
 /// Мультяшная палитра: яркое небо, белые таблички, толстый тёмный контур.
 class Pal {
   static const ink = Color(0xFF1C2033);
@@ -64,7 +66,12 @@ class BigButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = onTap == null ? Pal.line : color;
     return GestureDetector(
-      onTap: onTap,
+      onTap: onTap == null
+          ? null
+          : () {
+              Sfx.play('click');
+              onTap!();
+            },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
