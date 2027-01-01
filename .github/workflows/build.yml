@@ -1,0 +1,175 @@
+name: Million City 3D - Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Generate project and build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate complete Godot project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python game.py
+
+          test -f project/project.godot
+          test -f project/Main.tscn
+          test -f project/Main.gd
+          test -f project/City.gd
+          test -f project/Economy.gd
+          test -f project/Network.gd
+          test -f project/export_presets.cfg
+
+          mkdir -p result
+
+      - name: Package source code
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -r result/MillionCity3D-Source.zip \
+            project game.py .github/workflows/build.yml
+
+      - name: Publish project source
+        uses: actions/upload-artifact@v4
+        with:
+          name: MillionCity3D-Source
+          path: result/MillionCity3D-Source.zip
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Download Godot Android environment
+        run: docker pull barichello/godot-ci:4.3
+
+      - name: Import and build Android application
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/project:/project" \
+            -v "$GITHUB_WORKSPACE/result:/result" \
+            -w /project \
+            --entrypoint /bin/bash \
+            barichello/godot-ci:4.3 \
+            -c '
+              set -euo pipefail
+
+              godot --version
+
+              mkdir -p "$HOME/.local/share/godot/export_templates"
+              mkdir -p "$HOME/.config/godot"
+
+              if [ -d /root/.local/share/godot/export_templates ]; then
+                ls /root/.local/share/godot/export_templates
+              fi
+
+              ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
+
+              if [ ! -d "$ANDROID_SDK" ]; then
+                echo "Android SDK not found"
+                exit 1
+              fi
+
+              KEYSTORE="$HOME/.android/debug.keystore"
+              mkdir -p "$HOME/.android"
+
+              if [ ! -f "$KEYSTORE" ]; then
+                keytool -genkeypair \
+                  -keystore "$KEYSTORE" \
+                  -storepass android \
+                  -alias androiddebugkey \
+                  -keypass android \
+                  -keyalg RSA \
+                  -keysize 2048 \
+                  -validity 10000 \
+                  -dname "CN=Android Debug,O=Android,C=US"
+              fi
+
+              SETTINGS="$HOME/.config/godot/editor_settings-4.3.tres"
+
+              printf "%s\n" \
+                "[gd_resource type=\"EditorSettings\" format=3]" \
+                "" \
+                "[resource]" \
+                "export/android/android_sdk_path = \"$ANDROID_SDK\"" \
+                "export/android/debug_keystore = \"$KEYSTORE\"" \
+                "export/android/debug_keystore_user = \"androiddebugkey\"" \
+                "export/android/debug_keystore_pass = \"android\"" \
+                > "$SETTINGS"
+
+              if [ -n "${JAVA_HOME:-}" ]; then
+                printf "%s\n" \
+                  "export/android/java_sdk_path = \"$JAVA_HOME\"" \
+                  >> "$SETTINGS"
+              fi
+
+              godot --headless --path /project --import \
+                2>&1 | tee /tmp/import.log
+
+              if grep -E "SCRIPT ERROR|Parse Error" /tmp/import.log; then
+                exit 1
+              fi
+
+              godot --headless \
+                --path /project \
+                --export-debug "Android" \
+                /result/MillionCity3D.apk \
+                2>&1 | tee /tmp/export.log
+
+              if grep -E "SCRIPT ERROR|Parse Error" /tmp/export.log; then
+                exit 1
+              fi
+
+              test -s /result/MillionCity3D.apk
+              chmod 644 /result/MillionCity3D.apk
+            '
+
+      - name: Check APK and calculate checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd result
+
+          unzip -tq MillionCity3D.apk
+
+          sha256sum \
+            MillionCity3D.apk \
+            MillionCity3D-Source.zip \
+            > SHA256SUMS.txt
+
+          ls -lh
+
+      - name: Download Android game
+        uses: actions/upload-artifact@v4
+        with:
+          name: MillionCity3D-Android
+          path: |
+            result/MillionCity3D.apk
+            result/MillionCity3D-Source.zip
+            result/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
