@@ -121,11 +121,16 @@ jobs:
                 "export/android/debug_keystore_pass = \"android\"" \
                 > "$SETTINGS"
 
-              if [ -n "${JAVA_HOME:-}" ]; then
-                printf "%s\n" \
-                  "export/android/java_sdk_path = \"$JAVA_HOME\"" \
-                  >> "$SETTINGS"
+              JAVA_DIR="${JAVA_HOME:-}"
+              if [ ! -x "$JAVA_DIR/bin/java" ]; then
+                JAVA_DIR="$(dirname "$(dirname "$(readlink -f "$(command -v keytool)")")")"
               fi
+              echo "Java SDK: $JAVA_DIR"
+              test -x "$JAVA_DIR/bin/java"
+
+              printf "%s\n" \
+                "export/android/java_sdk_path = \"$JAVA_DIR\"" \
+                >> "$SETTINGS"
 
               godot --headless --path /project --import \
                 2>&1 | tee /tmp/import.log
