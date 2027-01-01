@@ -6,6 +6,7 @@ const PartyPhysicsScript = preload("res://PartyPhysics.gd")
 const ReleaseUI = preload("res://ReleaseUI.gd")
 const Economy = preload("res://Economy.gd")
 const Network = preload("res://Network.gd")
+const Kit = preload("res://UIKit.gd")
 
 const SAVE = "user://millioncity_release_100.save"
 
@@ -18,20 +19,30 @@ var menu
 var nickname
 var address
 var quality
-var count
-var piece
+var count_index = 0
+var piece_index = 0
+var count_buttons = []
+var piece_buttons = []
+var menu_tabs = []
+var menu_pages = []
+var root_ui
+var context
+var round_label
+var dice_label
+var deal_button
+var catalog_window
+var stats_box
+var event_icon
 var lobby
 var start_button
 var hud
-var info
 var message
 var actions
 var catalog
 var details
-var offer_price
+var offer_price = 300
 var selected = 1
 var stats
-var stats_text
 var stick_base
 var stick_knob
 var jump_button
@@ -46,7 +57,6 @@ var pitch = 0.5
 var cam_focus = Vector3.ZERO
 var move_velocity = Vector3.ZERO
 var remote_moves = {}
-var app_theme
 var joystick = Vector2.ZERO
 var origin = Vector2.ZERO
 var finger = -1
@@ -95,7 +105,7 @@ var last_walk = 0.0
 func _ready():
 	randomize()
 	Engine.max_fps = 60
-	app_theme = make_theme()
+	get_tree().quit_on_go_back = false
 
 	eco = Economy.new()
 	net = Network.new()
@@ -129,6 +139,7 @@ func _ready():
 	ui = CanvasLayer.new()
 	add_child(ui)
 
+	make_root()
 	make_menu()
 	make_hud()
 	make_catalog()
@@ -142,255 +153,11 @@ func _ready():
 	release_ui = ReleaseUI.new()
 	add_child(release_ui)
 	release_ui.setup(self)
+	deal_button.pressed.connect(release_ui.open_deals)
 	make_menu_background()
+	apply_quality(true)
 	update_layout()
 	get_viewport().size_changed.connect(update_layout)
-
-func style(color, radius = 16):
-	var s = StyleBoxFlat.new()
-	s.bg_color = color
-	s.set_corner_radius_all(radius)
-	s.set_border_width_all(3)
-	s.border_color = Color("#33254a")
-	s.anti_aliasing = true
-	s.content_margin_left = 12
-	s.content_margin_right = 12
-	s.content_margin_top = 8
-	s.content_margin_bottom = 8
-	return s
-
-func make_theme():
-	var t = Theme.new()
-	t.default_font = preload("res://fonts/RussoOne-Regular.ttf")
-	t.default_font_size = 18
-	for kind in ["LineEdit", "OptionButton", "SpinBox"]:
-		t.set_stylebox("normal", kind, style(Color("#33497f"), 14))
-		t.set_stylebox("hover", kind, style(Color("#40599a"), 14))
-		t.set_stylebox("pressed", kind, style(Color("#2b3f70"), 14))
-	return t
-
-func panel(position_2d, size):
-	var p = PanelContainer.new()
-	p.theme = app_theme
-	p.position = position_2d
-	p.custom_minimum_size = size
-	p.add_theme_stylebox_override(
-		"panel", style(Color(0.17, 0.23, 0.45, 0.94), 26))
-	ui.add_child(p)
-	return p
-
-func text(parent, value, font_size = 19):
-	var l = Label.new()
-	l.text = value
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_outline_color", Color("#33254a"))
-	l.add_theme_constant_override("outline_size", 4)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(l)
-	return l
-
-func button(parent, title, callback, width = 105):
-	var b = Button.new()
-	b.text = title
-
-	b.custom_minimum_size = Vector2(width, 52)
-	b.add_theme_font_size_override("font_size", 18)
-
-	var color = Color("#3d8bff")
-
-	if title.contains("Купить") or title.contains("Принять") or title.contains("Новая игра") or title.contains("Продолжить"):
-		color = Color("#27c06f")
-	elif title.contains("кубик") or title.contains("Попытка") or title.contains("Аукцион") or title.begins_with("+"):
-		color = Color("#ff9a1f")
-	elif title.contains("Отказ") or title.contains("Пас"):
-		color = Color("#ff5566")
-	elif title.contains("комнату"):
-		color = Color("#9461f0")
-
-	var normal = style(color, 18)
-	normal.border_width_bottom = 7
-	var pressed = style(color.darkened(0.15), 18)
-	pressed.border_width_top = 6
-
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", style(color.lightened(0.1), 18))
-	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	b.add_theme_stylebox_override("disabled", style(Color("#6b7496"), 18))
-	b.add_theme_color_override("font_outline_color", Color("#33254a"))
-	b.add_theme_constant_override("outline_size", 5)
-
-	b.pressed.connect(callback)
-	b.pressed.connect(button_sound)
-	parent.add_child(b)
-
-	return b
-
-func row(parent):
-	var r = HBoxContainer.new()
-	r.add_theme_constant_override("separation", 8)
-	parent.add_child(r)
-	return r
-
-func make_menu():
-	menu = panel(Vector2(310, 18), Vector2(660, 0))
-
-	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 7)
-	menu.add_child(v)
-
-	var title = text(v, "ГОРОД МИЛЛИОНЕРОВ 3D", 32)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	var subtitle = text(v, "Строй город вместе с друзьями", 19)
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	nickname = LineEdit.new()
-	nickname.text = "Предприниматель"
-	nickname.placeholder_text = "Имя"
-	nickname.max_length = 16
-	nickname.custom_minimum_size.y = 42
-	v.add_child(nickname)
-
-	var r = row(v)
-
-	count = OptionButton.new()
-	count.custom_minimum_size = Vector2(180, 44)
-
-	for n in range(2, 5):
-		count.add_item(str(n) + " игрока")
-
-	r.add_child(count)
-
-	piece = OptionButton.new()
-	piece.custom_minimum_size = Vector2(198, 44)
-
-	for title_text in ["Машинка", "Котёнок", "Ракета", "Корона"]:
-		piece.add_item(title_text)
-
-	r.add_child(piece)
-
-	quality = CheckBox.new()
-	quality.text = "Высокая графика"
-	r.add_child(quality)
-
-	button(v, "Новая игра на одном телефоне", local_start)
-
-	var load_button = button(v, "Продолжить сохранённую игру", load_game)
-	load_button.disabled = not FileAccess.file_exists(SAVE)
-
-	button(v, "Создать комнату Wi-Fi", host_game)
-
-	address = LineEdit.new()
-	address.placeholder_text = "IP-адрес телефона хозяина"
-	address.custom_minimum_size.y = 40
-	v.add_child(address)
-
-	button(v, "Подключиться к комнате", join_game)
-
-	start_button = button(v, "Начать сетевую партию", network_start)
-	start_button.disabled = true
-
-	lobby = text(v, "Версия 1.1 • 2–4 игрока", 16)
-	lobby.custom_minimum_size = Vector2(610, 44)
-	lobby.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
-func make_hud():
-	hud = panel(Vector2(12, 10), Vector2(0, 0))
-	hud.add_theme_stylebox_override("panel", style(Color(0.17, 0.23, 0.45, 0.72), 18))
-	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var v = VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(v)
-
-	info = text(v, "", 16)
-	message = text(v, "", 16)
-
-	hud.hide()
-
-	actions = HBoxContainer.new()
-	actions.position = Vector2(200, 651)
-	actions.add_theme_constant_override("separation", 7)
-	ui.add_child(actions)
-	actions.hide()
-
-	jump_button = button(ui, "Прыжок", jump, 126)
-	jump_button.position = Vector2(1135, 545)
-	jump_button.hide()
-
-func make_catalog():
-	catalog = panel(Vector2(693, 100), Vector2(570, 525))
-
-	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 9)
-	catalog.add_child(v)
-
-	text(v, "КАТАЛОГ НЕДВИЖИМОСТИ", 23)
-
-	details = text(v, "", 18)
-	details.custom_minimum_size = Vector2(525, 174)
-
-	var r = row(v)
-	button(r, "Назад", select_lot.bind(-1))
-	button(r, "Далее", select_lot.bind(1))
-	button(r, "Строить", property.bind("build"))
-	button(r, "Продать этаж", property.bind("sell_level"))
-
-	var r2 = row(v)
-	button(r2, "Залог", property.bind("mortgage"))
-	button(r2, "Выкупить залог", property.bind("redeem"))
-
-	offer_price = SpinBox.new()
-	offer_price.min_value = 10
-	offer_price.max_value = 100000
-	offer_price.step = 10
-	offer_price.value = 300
-	offer_price.custom_minimum_size = Vector2(180, 44)
-	r2.add_child(offer_price)
-
-	button(v, "Предложить владельцу выкуп", offer)
-	button(v, "Закрыть", catalog.hide)
-
-	catalog.hide()
-
-func make_stats():
-	stats = panel(Vector2(275, 92), Vector2(730, 530))
-
-	var v = VBoxContainer.new()
-	stats.add_child(v)
-
-	text(v, "ФИНАНСЫ И СОБЫТИЯ", 25)
-
-	stats_text = text(v, "", 18)
-	stats_text.custom_minimum_size = Vector2(680, 345)
-	stats_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
-	var r = row(v)
-
-	button(r, "Сохранить", save_game)
-	button(r, "В главное меню", return_menu)
-	button(r, "Закрыть", stats.hide)
-
-	stats.hide()
-
-func make_stick():
-	stick_base = Panel.new()
-	stick_knob = Panel.new()
-
-	stick_base.size = Vector2(150, 150)
-	stick_knob.size = Vector2(64, 64)
-
-	stick_base.add_theme_stylebox_override(
-		"panel", style(Color(0.14, 0.2, 0.35, 0.5), 75))
-
-	stick_knob.add_theme_stylebox_override(
-		"panel", style(Color(1, 1, 1, 0.82), 32))
-
-	for object in [stick_base, stick_knob]:
-		object.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ui.add_child(object)
-		object.hide()
 
 func host_game():
 	if net.host(nickname.text):
@@ -423,6 +190,9 @@ func notice(value):
 		message.text = value
 	else:
 		lobby.text = value
+		# На странице «Один телефон» подсказку лобби не видно.
+		if menu_pages[0].visible:
+			release_ui.notify(value)
 
 func local_start():
 	local = true
@@ -430,7 +200,7 @@ func local_start():
 	var ids = []
 	var names = {}
 
-	for i in range(count.selected + 2):
+	for i in range(count_index + 2):
 		var id = i + 1
 		ids.append(id)
 		names[id] = "Игрок " + str(id)
@@ -441,7 +211,7 @@ func local_start():
 	eco.create(ids, names)
 
 	for id in ids:
-		eco.s.people[id].piece = (piece.selected + id - 1) % 4
+		eco.s.people[id].piece = (piece_index + id - 1) % 4
 
 	apply_state(eco.s.duplicate(true))
 
@@ -478,7 +248,7 @@ func save_game():
 	file.close()
 
 	if stats.visible:
-		stats_text.text = "Партия сохранена.\n\n" + stats_text.text
+		release_ui.notify("Партия сохранена")
 
 func load_game():
 	if not FileAccess.file_exists(SAVE):
@@ -520,10 +290,7 @@ func initialize():
 
 	Engine.max_fps = 60
 
-	if city.low:
-		get_viewport().scaling_3d_scale = 0.85
-	else:
-		get_viewport().scaling_3d_scale = 1.0
+	apply_quality(city.low)
 
 	for id in state.order:
 		var p = state.people[id]
@@ -536,15 +303,10 @@ func initialize():
 	cam_focus = Vector3.ZERO
 	move_velocity = Vector3.ZERO
 	remote_moves.clear()
-	settings_button.show()
 
 	menu.hide()
 	hud.show()
-	emotions_button.show()
-	actions.show()
-	jump_button.show()
 	playing = true
-	player_cards.show()
 	update_layout()
 
 func apply_state(data):
@@ -619,6 +381,10 @@ func apply_state(data):
 	if not old.is_empty():
 		living_notifications(old, state)
 		party_notifications(old, state)
+
+	# Законченную партию не предлагаем «продолжить».
+	if local and state.phase == "finished" and FileAccess.file_exists(SAVE):
+		DirAccess.remove_absolute(SAVE)
 
 	update_world_labels()
 	refresh_ui()
@@ -714,189 +480,6 @@ func receive_move(id, pos, angle):
 
 	remote_moves[id] = [pos, angle]
 
-func refresh_ui():
-	for child in actions.get_children():
-		actions.remove_child(child)
-		child.queue_free()
-
-	var current = state.order[state.turn]
-	var p = state.people[self_id]
-
-	info.text = "Раунд " + str(state.round)
-	info.text += "  |  " + p.name
-	info.text += "  |  Монеты: " + str(p.cash)
-	info.text += "  |  Ход: " + state.people[current].name
-	info.text += "  |  Кубик: " + str(state.dice)
-
-	message.text = state.message
-	refresh_player_cards()
-
-	button(actions, "Город", toggle_catalog)
-	button(actions, "Обзор", toggle_overview)
-	button(actions, "Финансы", toggle_stats)
-
-	if state.phase == "finished":
-		button(actions, "В меню", return_menu)
-		return
-
-	if not state.trade.is_empty():
-		var t = state.trade
-
-		message.text = state.people[t.buyer].name
-		message.text += " предлагает " + str(t.price)
-		message.text += " за " + Economy.TITLES[t.lot]
-
-		if self_id == t.seller:
-			button(actions, "Принять", send.bind("accept"))
-			button(actions, "Отказать", send.bind("cancel"))
-
-		elif self_id == t.buyer:
-			button(actions, "Отменить", send.bind("cancel"))
-
-	elif state.phase == "auction":
-		var a = state.auction
-		var bidder = a.list[a.index]
-
-		message.text = "Торги: " + Economy.TITLES[a.lot]
-		message.text += " | Цена: " + str(a.price)
-		message.text += " | " + state.people[bidder].name
-
-		if bidder == self_id:
-			button(actions, "+10", send.bind("bid10"))
-			button(actions, "+50", send.bind("bid50"))
-			button(actions, "Пас", send.bind("pass"))
-
-	elif current == self_id:
-		match state.phase:
-			"jail":
-				button(actions, "Заплатить 90", send.bind("jail_pay"))
-				button(actions, "Попытка", send.bind("jail_try"))
-
-				if p.free_cards > 0:
-					button(actions, "Карточка", send.bind("jail_card"))
-
-			"roll":
-				button(actions, "Бросить кубик", send.bind("roll"))
-
-			"buy":
-				button(actions, "Купить", send.bind("buy"))
-				button(actions, "Аукцион", send.bind("auction"))
-
-			"end":
-				button(actions, "Завершить ход", send.bind("end"))
-
-	if catalog.visible:
-		refresh_catalog()
-
-	if stats.visible:
-		refresh_stats()
-
-func toggle_catalog():
-	stats.hide()
-	catalog.visible = not catalog.visible
-	reset_fingers()
-	refresh_catalog()
-
-func select_lot(direction):
-	selected = posmod(selected + direction, 32)
-	refresh_catalog()
-
-func refresh_catalog():
-	var i = selected
-	details.text = str(i + 1) + ". " + Economy.TITLES[i]
-
-	if i % 4 == 0:
-		details.text += "\nСпециальная клетка"
-		details.text += "\n" + special_description(i)
-		details.text += "\nЭтот участок не продаётся."
-		return
-
-	var lot = state.lots[i]
-	var owner = "Свободно"
-
-	if lot.owner != 0:
-		owner = state.people[lot.owner].name
-
-	var rent_amount = int(lot.price * Economy.RENT[lot.level])
-
-	if lot.mortgage:
-		rent_amount = 0
-	else:
-		var complete = lot.owner != 0
-		var group = int(i / 4.0) * 4
-
-		for n in range(group + 1, group + 4):
-			if state.lots[n].owner != lot.owner or state.lots[n].mortgage:
-				complete = false
-
-		if complete:
-			rent_amount = int(rent_amount * 1.35)
-
-	details.text += "\nВладелец: " + owner
-	details.text += "\nСтоимость: " + str(lot.price)
-	details.text += "   Аренда: " + str(rent_amount)
-	details.text += "\nУровень: " + str(lot.level)
-	details.text += " — " + Economy.STAGES[lot.level]
-
-	if lot.level < 5:
-		var price = int(lot.price * (0.50 + 0.16 * lot.level))
-		details.text += "\nУлучшение: " + str(price)
-	else:
-		details.text += "\nМаксимальный уровень"
-
-	if lot.mortgage:
-		details.text += "\nЗалог. Выкуп: " + str(int(lot.price * 0.6))
-	else:
-		details.text += "\nВозможный залог: " + str(int(lot.price * 0.5))
-
-func property(cmd):
-	send(cmd, {"lot": selected})
-	refresh_catalog()
-
-func offer():
-	catalog.hide()
-	send("offer", {
-		"lot": selected,
-		"price": int(offer_price.value)
-	})
-
-func toggle_stats():
-	catalog.hide()
-	stats.visible = not stats.visible
-	reset_fingers()
-	refresh_stats()
-
-func refresh_stats():
-	var out = ""
-
-	for id in state.order:
-		var p = state.people[id]
-		var properties = 0
-
-		for l in state.lots:
-			if l.owner == id:
-				properties += 1
-
-		out += p.name + " — " + str(p.cash) + " монет"
-		out += " | Зданий: " + str(properties)
-
-		if not p.alive:
-			out += " | Банкрот"
-
-		out += "\n"
-
-	out += "\nГородской фонд: " + str(state.get("city_fund", 0))
-	out += "\nКарточки освобождения: "
-	out += str(state.people[self_id].get("free_cards", 0))
-	out += "\nПоследние события:\n"
-
-	var start = maxi(0, state.history.size() - 6)
-
-	for i in range(start, state.history.size()):
-		out += "• " + state.history[i] + "\n"
-
-	stats_text.text = out
-
 func toggle_overview():
 	overview = not overview
 
@@ -990,8 +573,8 @@ func _unhandled_input(event):
 				finger = event.index
 				origin = event.position
 
-				stick_base.position = origin - Vector2(75, 75)
-				stick_knob.position = origin - Vector2(32, 32)
+				stick_base.position = origin - Vector2(85, 85)
+				stick_knob.position = origin - Vector2(38, 38)
 
 				stick_base.show()
 				stick_knob.show()
@@ -1018,14 +601,14 @@ func _unhandled_input(event):
 		if event.index == finger:
 			joystick = ((event.position - origin) / 70.0).limit_length()
 
-			stick_knob.position = origin + joystick * 65.0
-			stick_knob.position -= Vector2(32, 32)
+			stick_knob.position = origin + joystick * 70.0
+			stick_knob.position -= Vector2(38, 38)
 
 		elif event.index == camera_finger:
 			yaw -= event.relative.x * 0.006 * party.sensitivity
 			pitch = clampf(pitch + event.relative.y * 0.004 * party.sensitivity, 0.1, 1.2)
 
-	if event is InputEventMouseButton:
+	if event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION:
 		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			if not settings_panel.visible:
 				open_building_at(event.position)
@@ -1038,6 +621,12 @@ func _unhandled_input(event):
 func _input(event):
 	if not playing:
 		return
+
+	# Прыжок вторым пальцем, пока первый держит джойстик.
+	if event is InputEventScreenTouch and event.pressed and event.index > 0:
+		if jump_button.is_visible_in_tree() and jump_button.get_global_rect().has_point(event.position):
+			jump()
+			get_viewport().set_input_as_handled()
 
 	if event is InputEventScreenDrag:
 		if event.index == die_finger:
@@ -1201,16 +790,18 @@ func update_camera(avatar, delta):
 	cam.look_at(cam_focus)
 
 # Боковые кнопки не должны перекрывать открытые окна.
+
 func update_side_buttons():
 	var free = not (catalog.visible or stats.visible or emotions_panel.visible
 		or settings_panel.visible or release_ui.modal())
 	jump_button.visible = free
 	emotions_button.visible = free
-	release_ui.deal_button.visible = free and state.phase != "finished"
+	deal_button.visible = free and state.phase != "finished"
 	if not free:
 		interaction_button.hide()
 
 # Сетевые игроки двигаются плавно между пакетами.
+
 func update_remote(delta):
 	var k = 1.0 - exp(-14.0 * delta)
 
@@ -1221,6 +812,7 @@ func update_remote(delta):
 		var a = city.avatars[id]
 		a.position = a.position.lerp(remote_moves[id][0], k)
 		a.rotation.y = lerp_angle(a.rotation.y, remote_moves[id][1], k)
+
 func make_menu_background():
 	menu_world = CityScript.new()
 	menu_world.low = true
@@ -1238,7 +830,6 @@ func make_menu_background():
 	cam.fov = 55
 	cam.position = Vector3(36, 27, 44)
 	cam.look_at(Vector3(-12, 0, 0))
-
 
 func animate_menu(delta):
 	if menu_world == null:
@@ -1258,207 +849,6 @@ func animate_menu(delta):
 	var side = cam.global_transform.basis.x
 	side.y = 0.0
 	cam.look_at(-side.normalized() * 15.0)
-
-
-func make_player_cards():
-	player_cards = HBoxContainer.new()
-	player_cards.add_theme_constant_override("separation", 8)
-	player_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(player_cards)
-	player_cards.hide()
-
-
-func refresh_player_cards():
-	if player_cards == null or state.is_empty():
-		return
-
-	for child in player_cards.get_children():
-		player_cards.remove_child(child)
-		child.queue_free()
-
-	var current = state.order[state.turn]
-
-	for id in state.order:
-		var p = state.people[id]
-		var index = state.order.find(id)
-		var card = PanelContainer.new()
-
-		card.custom_minimum_size = Vector2(195, 66)
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-		var color = CityScript.Players[index % 4].darkened(0.30)
-
-		if not p.alive:
-			color = Color("#596577")
-
-		var design = style(color, 14)
-
-		if current == id:
-			design.border_width_left = 3
-			design.border_width_top = 3
-			design.border_width_right = 3
-			design.border_width_bottom = 3
-			design.border_color = Color("#ffe585")
-
-		card.add_theme_stylebox_override("panel", design)
-
-		player_cards.add_child(card)
-
-		var v = VBoxContainer.new()
-		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		card.add_child(v)
-
-		var title = p.name.left(16)
-
-		if current == id:
-			title = "> " + title
-
-		text(v, title, 17)
-
-		var amount = str(p.cash) + " монет"
-
-		if not p.alive:
-			amount = "Банкрот"
-		elif p.get("jail", 0) > 0:
-			amount += " • Тюрьма"
-
-		text(v, amount, 15)
-
-
-func make_event_panel():
-	event_panel = panel(Vector2(350, 150), Vector2(420, 0))
-	event_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var v = VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	event_panel.add_child(v)
-
-	event_title = text(v, "", 20)
-	event_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	event_text = text(v, "", 15)
-	event_text.custom_minimum_size = Vector2(390, 0)
-	event_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	event_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	event_panel.hide()
-
-
-func show_event(title, description):
-	event_title.text = title
-	event_text.text = description
-	event_timer = 3.8
-
-	event_panel.show()
-
-	event_panel.modulate.a = 0.0
-
-	var tween = create_tween()
-	tween.tween_property(event_panel, "modulate:a", 1.0, 0.20)
-
-
-func update_layout():
-	if menu == null:
-		return
-
-	var size = get_viewport().get_visible_rect().size
-	current_screen = size
-
-	var margin = maxf(16.0, size.x * 0.018)
-
-	menu.position = Vector2(
-		maxf(margin, (size.x - 660.0) * 0.16),
-		maxf(8.0, (size.y - menu.get_combined_minimum_size().y) * 0.5)
-	)
-
-	hud.position = Vector2(margin, 91)
-	hud.custom_minimum_size.x = 0.0
-	hud.reset_size()
-
-	catalog.position = Vector2(
-		size.x - 580.0 - margin,
-		maxf(120.0, (size.y - 525.0) * 0.5)
-	)
-
-	stats.position = Vector2(
-		(size.x - 730.0) * 0.5,
-		(size.y - 530.0) * 0.5
-	)
-
-	actions.position = Vector2(
-		maxf(175.0, (size.x - 850.0) * 0.5),
-		size.y - 68.0
-	)
-
-	jump_button.position = Vector2(
-		size.x - 140.0 - margin,
-		size.y - 170.0
-	)
-
-	if player_cards != null:
-		player_cards.position = Vector2(margin, 10.0)
-
-	if emotions_button != null:
-		emotions_button.position = Vector2(
-			size.x - 140.0 - margin,
-			size.y - 237.0
-		)
-
-	if emotions_panel != null:
-		emotions_panel.position = Vector2(
-			(size.x - 520.0) * 0.5,
-			(size.y - 235.0) * 0.5
-		)
-
-	if settings_button != null:
-		settings_button.position = Vector2(
-			size.x - 156.0 - margin,
-			14.0
-		)
-
-	if settings_panel != null:
-		settings_panel.position = Vector2(
-			(size.x - 580.0) * 0.5,
-			(size.y - 535.0) * 0.5
-		)
-
-	if interaction_button != null:
-		interaction_button.position = Vector2(
-			size.x - 150.0 - margin,
-			size.y - 305.0
-		)
-
-	if fps_label != null:
-		fps_label.position = Vector2(
-			size.x - 148.0 - margin,
-			76.0
-		)
-
-	if event_panel != null:
-		event_panel.position = Vector2(margin, 172.0)
-
-
-func special_description(i):
-	match i:
-		0:
-			return "За круг: 280. За точное попадание: ещё 120."
-		4:
-			return "Случайная карточка городского события."
-		8:
-			return "Обычное посещение не приводит к задержанию."
-		12:
-			return "Взнос в общий городской фонд: до 110."
-		16:
-			return "Получите накопленный городской фонд."
-		20:
-			return "Праздничные выплаты или карточка."
-		24:
-			return "Фишка перемещается в тюрьму."
-		28:
-			return "Случайное городское приключение."
-		_:
-			return ""
-
 
 func update_world_labels():
 	if city == null or state.is_empty():
@@ -1492,7 +882,6 @@ func update_world_labels():
 
 		city.update_lot_label(i, owner_name, amount, lot.mortgage)
 
-
 func teleport_after_roll(id, dice):
 	var expected_roll = state.roll_id
 	var delay = 1.0 + dice * 0.26
@@ -1520,44 +909,6 @@ func teleport_after_roll(id, dice):
 	tween.tween_property(pawn, "scale", Vector3.ONE, 0.24)\
 		.set_trans(Tween.TRANS_BACK)\
 		.set_ease(Tween.EASE_OUT)
-func make_emotions_panel():
-	emotions_button = button(ui, "Эмоции", toggle_emotions, 126)
-	emotions_button.hide()
-
-	emotions_panel = panel(
-		Vector2(380, 240),
-		Vector2(520, 235)
-	)
-
-	var column = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 13)
-	emotions_panel.add_child(column)
-
-	var title = text(column, "ЭМОЦИИ", 25)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	var first = row(column)
-
-	button(first, "Привет", use_emotion.bind("wave"), 150)
-	button(first, "Танец", use_emotion.bind("dance"), 150)
-	button(first, "Радость", use_emotion.bind("happy"), 150)
-
-	var second = row(column)
-
-	button(second, "Вертушка", use_emotion.bind("spin"), 150)
-	button(second, "Прыжки", use_emotion.bind("bounce"), 150)
-	button(second, "Закрыть", emotions_panel.hide, 150)
-
-	emotions_panel.hide()
-
-
-func toggle_emotions():
-	catalog.hide()
-	stats.hide()
-	reset_fingers()
-
-	emotions_panel.visible = not emotions_panel.visible
-
 
 func use_emotion(kind):
 	emotions_panel.hide()
@@ -1573,7 +924,6 @@ func use_emotion(kind):
 	if not local:
 		net.send_emotion(kind)
 
-
 func receive_emotion(id, kind):
 	if living == null or state.is_empty():
 		return
@@ -1585,7 +935,6 @@ func receive_emotion(id, kind):
 		return
 
 	living.emote(id, kind)
-
 
 func living_notifications(old, current):
 	if living == null:
@@ -1628,6 +977,7 @@ func living_notifications(old, current):
 
 		living.firework(Vector3(-4, 8, 0))
 		living.firework(Vector3(4, 10, 0))
+
 func physical_roll_finished(id, value):
 	local_roll_pending = false
 
@@ -1650,11 +1000,9 @@ func physical_roll_finished(id, value):
 	else:
 		net.publish(eco.s)
 
-
 func physical_pose(pose, final_pose):
 	if not local and multiplayer.is_server():
 		net.broadcast_die_pose(pose, final_pose)
-
 
 func remote_throw_started():
 	if party == null or not playing:
@@ -1667,7 +1015,6 @@ func remote_throw_started():
 	party.remote_start()
 	message.text = "Кубик в воздухе!"
 
-
 func receive_die_pose(pose, final_pose):
 	if party == null or party.body == null:
 		return
@@ -1676,7 +1023,6 @@ func receive_die_pose(pose, final_pose):
 
 	if final_pose:
 		local_roll_pending = false
-
 
 func open_building_at(screen_position):
 	if not playing or city == null:
@@ -1707,98 +1053,9 @@ func open_building_at(screen_position):
 
 	party.play("click", 0.65)
 
-
 func button_sound():
 	if party != null:
 		party.play("click", 0.43)
-
-
-func make_party_interface():
-	settings_button = button(ui, "Настройки", toggle_settings, 143)
-	settings_button.hide()
-
-	interaction_button = button(ui, "Сесть", interact_bench, 132)
-	interaction_button.hide()
-
-	fps_label = text(ui, "", 18)
-	fps_label.hide()
-
-	settings_panel = panel(
-		Vector2(350, 90),
-		Vector2(580, 535)
-	)
-
-	var column = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 13)
-	settings_panel.add_child(column)
-
-	var title = text(column, "НАСТРОЙКИ ИГРЫ", 26)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	sound_checkbox = CheckBox.new()
-	sound_checkbox.text = "Звуковые эффекты"
-	sound_checkbox.button_pressed = party.sound_enabled
-	column.add_child(sound_checkbox)
-
-	text(column, "Громкость", 19)
-
-	volume_slider = HSlider.new()
-	volume_slider.min_value = 0.0
-	volume_slider.max_value = 1.0
-	volume_slider.step = 0.01
-	volume_slider.value = party.volume
-	volume_slider.custom_minimum_size.y = 34
-	column.add_child(volume_slider)
-
-	text(column, "Чувствительность камеры", 19)
-
-	sensitivity_slider = HSlider.new()
-	sensitivity_slider.min_value = 0.3
-	sensitivity_slider.max_value = 2.5
-	sensitivity_slider.step = 0.05
-	sensitivity_slider.value = party.sensitivity
-	sensitivity_slider.custom_minimum_size.y = 34
-	column.add_child(sensitivity_slider)
-
-	text(column, "Расстояние до персонажа", 19)
-
-	distance_slider = HSlider.new()
-	distance_slider.min_value = 3.5
-	distance_slider.max_value = 12.0
-	distance_slider.step = 0.1
-	distance_slider.value = party.camera_distance
-	distance_slider.custom_minimum_size.y = 34
-	column.add_child(distance_slider)
-
-	vibration_checkbox = CheckBox.new()
-	vibration_checkbox.text = "Вибрация"
-	vibration_checkbox.button_pressed = party.vibration
-	column.add_child(vibration_checkbox)
-
-	fps_checkbox = CheckBox.new()
-	fps_checkbox.text = "Показывать FPS"
-	fps_checkbox.button_pressed = party.show_fps
-	column.add_child(fps_checkbox)
-
-	button(column, "Сохранить и закрыть", apply_settings)
-
-	settings_panel.hide()
-
-
-func toggle_settings():
-	if settings_panel.visible:
-		apply_settings()
-		return
-
-	catalog.hide()
-	stats.hide()
-	emotions_panel.hide()
-
-	reset_fingers()
-	touch_starts.clear()
-
-	settings_panel.show()
-
 
 func apply_settings():
 	party.volume = volume_slider.value
@@ -1815,7 +1072,6 @@ func apply_settings():
 
 	if result != OK:
 		message.text = "Настройки применены, но не сохранены."
-
 
 func interact_bench():
 	if not playing:
@@ -1838,7 +1094,6 @@ func interact_bench():
 	if not local:
 		net.send_sitting(index)
 
-
 func stand_up():
 	if not playing:
 		return
@@ -1850,13 +1105,11 @@ func stand_up():
 	if not local:
 		net.send_sitting(-1)
 
-
 func receive_sitting(id, index):
 	if party == null or not playing:
 		return
 
 	party.set_sitting(id, index)
-
 
 func party_update(delta):
 	if not playing:
@@ -1901,7 +1154,6 @@ func party_update(delta):
 
 		message.text = "Сила броска: " + str(percent) + "%"
 
-
 func party_notifications(old, current):
 	if not current.people.has(self_id):
 		return
@@ -1925,8 +1177,626 @@ func party_notifications(old, current):
 
 	if current.phase == "finished" and old.phase != "finished":
 		party.play("win", 0.90)
+
 func _notification(what):
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
+
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		if playing and local and eco != null:
 			if party != null and not party.rolling:
 				save_game()
+
+func make_root():
+	root_ui = Kit.screen(ui)
+
+func make_menu():
+	var holder = MarginContainer.new()
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_theme_constant_override("margin_left", 10)
+	root_ui.add_child(holder)
+	menu = PanelContainer.new()
+	menu.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	menu.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	menu.custom_minimum_size.x = 610
+	holder.add_child(menu)
+
+	var v = Kit.vbox(menu, 12)
+
+	var head = Kit.hbox(v, 12)
+	Kit.picture(head, "crown", 54, Kit.ORANGE)
+	var titles = Kit.vbox(head, 0)
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Kit.label(titles, "ГОРОД МИЛЛИОНЕРОВ", 31)
+	Kit.label(titles, "3D  •  2–4 игрока  •  v" + str(ProjectSettings.get_setting("application/config/version")), 17, Color("#7a7089"))
+	quality = Kit.tile(head, "star", "HD", Kit.SAND, Callable(), 74, 72)
+	quality.toggle_mode = true
+	quality.toggled.connect(func(on):
+		Kit.paint(quality, Kit.GOLD if on else Kit.SAND, 20, 7))
+
+	# HD по умолчанию только на телефонах с большим запасом памяти.
+	quality.button_pressed = OS.has_feature("mobile") and OS.get_memory_info().physical > 6000000000
+
+	nickname = LineEdit.new()
+	nickname.text = "Предприниматель"
+	nickname.placeholder_text = "Ваше имя"
+	nickname.max_length = 16
+	nickname.custom_minimum_size.y = 54
+	nickname.right_icon = null
+	v.add_child(nickname)
+
+	var tokens = Kit.hbox(v, 10)
+	for i in range(4):
+		var t = Kit.tile(tokens, Kit.TOKENS[i], Kit.TOKEN_NAMES[i], Kit.SAND, choose_piece.bind(i), 0, 88)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		piece_buttons.append(t)
+	choose_piece(0)
+
+	var tabs = Kit.hbox(v, 10)
+	for entry in [["users", "Один телефон"], ["wifi", "По Wi-Fi"]]:
+		var tab = Kit.button(tabs, entry[0], entry[1], Kit.SAND, choose_tab.bind(menu_tabs.size()), 0, 62, 21)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		menu_tabs.append(tab)
+
+	var here = Kit.vbox(v, 12)
+	var amount = Kit.hbox(here, 10)
+	Kit.label(amount, "Игроков", 22).custom_minimum_size.x = 150
+	for n in range(3):
+		var c = Kit.button(amount, "", str(n + 2), Kit.SAND, choose_count.bind(n), 0, 62, 28)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		count_buttons.append(c)
+	choose_count(0)
+	Kit.button(here, "play", "Новая игра", Kit.GREEN, local_start, 0, 82, 28)
+	var load_button = Kit.button(here, "save", "Продолжить", Kit.BLUE, load_game, 0, 68)
+	load_button.disabled = not FileAccess.file_exists(SAVE)
+
+	var online = Kit.vbox(v, 12)
+	var pair = Kit.hbox(online, 10)
+	var host_button = Kit.button(pair, "home", "Создать комнату", Kit.PURPLE, host_game, 0, 72, 21)
+	host_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	start_button = Kit.button(pair, "play", "Начать", Kit.GREEN, network_start, 190, 72)
+	start_button.disabled = true
+	var connect_row = Kit.hbox(online, 10)
+	address = LineEdit.new()
+	address.placeholder_text = "IP хозяина комнаты"
+	address.custom_minimum_size.y = 68
+	address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	address.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
+	connect_row.add_child(address)
+	Kit.button(connect_row, "join", "Войти", Kit.BLUE, join_game, 190, 68)
+	lobby = Kit.label(online, "Все телефоны — в одной сети Wi-Fi", 18, Color("#7a7089"), true)
+	lobby.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lobby.custom_minimum_size = Vector2(570, 44)
+
+	menu_pages = [here, online]
+	choose_tab(0)
+
+func choose_piece(index):
+	piece_index = index
+	for i in range(piece_buttons.size()):
+		Kit.paint(piece_buttons[i], Kit.ORANGE if i == index else Kit.SAND, 20, 7)
+
+func choose_count(index):
+	count_index = index
+	for i in range(count_buttons.size()):
+		Kit.paint(count_buttons[i], Kit.ORANGE if i == index else Kit.SAND)
+
+func choose_tab(index):
+	for i in range(2):
+		menu_pages[i].visible = i == index
+		Kit.paint(menu_tabs[i], Kit.PURPLE if i == index else Kit.SAND)
+
+func make_hud():
+	hud = Control.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_ui.add_child(hud)
+
+	# Верх: сообщение под карточками игроков.
+	var banner = Kit.card(hud, Kit.CREAM, 18, 10)
+	Kit.pin(banner, 0.0, 0.0, 0, 98)
+	message = Kit.label(banner, "", 19)
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	message.custom_minimum_size.x = 660
+
+	# Верхний правый угол: раунд, кубик и настройки.
+	var corner = Kit.hbox(hud, 10)
+	Kit.pin(corner, 1.0, 0.0)
+	round_label = Kit.chip(corner, "flag", "1", Kit.CREAM, Kit.PURPLE, 24)
+	dice_label = Kit.chip(corner, "dice", "1", Kit.CREAM, Kit.ORANGE, 24)
+	settings_button = Kit.tile(corner, "gear", "", Kit.PURPLE, toggle_settings, 82, 78)
+
+	# Низ слева: обзорные кнопки.
+	var tools = Kit.hbox(hud, 12)
+	Kit.pin(tools, 0.0, 1.0, 0, -4)
+	Kit.tile(tools, "city", "Город", Kit.BLUE, toggle_catalog)
+	Kit.tile(tools, "eye", "Обзор", Kit.BLUE, toggle_overview)
+	Kit.tile(tools, "chart", "Итоги", Kit.BLUE, toggle_stats)
+
+	# Низ справа: главные действия хода, над ними — о чём речь.
+	var turn_box = Kit.vbox(hud, 8)
+	Kit.pin(turn_box, 1.0, 1.0, 0, -4)
+	turn_box.alignment = BoxContainer.ALIGNMENT_END
+	context = Kit.hbox(turn_box, 8)
+	context.alignment = BoxContainer.ALIGNMENT_END
+	actions = Kit.hbox(turn_box, 12)
+	actions.alignment = BoxContainer.ALIGNMENT_END
+
+	# Правый столбец: персонаж и сделки.
+	var side = Kit.vbox(hud, 10)
+	Kit.pin(side, 1.0, 1.0, 0, -184)
+	deal_button = Kit.tile(side, "deal", "Сделки", Kit.PURPLE, Callable())
+	interaction_button = Kit.tile(side, "seat", "Сесть", Kit.BLUE, interact_bench)
+	emotions_button = Kit.tile(side, "smile", "Эмоции", Kit.BLUE, toggle_emotions)
+	jump_button = Kit.tile(side, "jump", "Прыжок", Kit.ORANGE, jump)
+	interaction_button.hide()
+
+	fps_label = Kit.label(hud, "", 18, Kit.WHITE)
+	fps_label.add_theme_color_override("font_outline_color", Kit.INK)
+	fps_label.add_theme_constant_override("outline_size", 5)
+	Kit.pin(fps_label, 1.0, 0.0, 0, 88)
+	fps_label.hide()
+
+	hud.hide()
+
+func make_catalog():
+	var w = Kit.window(root_ui, "city", "", Kit.BLUE, 780, close_catalog)
+	catalog = w.root
+	catalog_window = w
+	Kit.tile(w.tools, "left", "", Kit.SAND, select_lot.bind(-1), 74, 60)
+	Kit.tile(w.tools, "right", "", Kit.SAND, select_lot.bind(1), 74, 60)
+	details = w.body
+
+func close_catalog():
+	catalog.hide()
+
+func make_stats():
+	var w = Kit.window(root_ui, "chart", "Итоги города", Kit.PURPLE, 860, func(): stats.hide())
+	stats = w.root
+	stats_box = Kit.vbox(w.body, 10)
+	var r = Kit.hbox(w.body, 12)
+	for b in [Kit.button(r, "save", "Сохранить", Kit.GREEN, save_game),
+			Kit.button(r, "home", "В главное меню", Kit.RED, return_menu)]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func make_stick():
+	stick_base = Panel.new()
+	stick_knob = Panel.new()
+
+	stick_base.size = Vector2(170, 170)
+	stick_knob.size = Vector2(76, 76)
+
+	stick_base.add_theme_stylebox_override("panel", Kit.box(Color(0.14, 0.2, 0.35, 0.4), 85, 4))
+	stick_knob.add_theme_stylebox_override("panel", Kit.box(Color(1, 1, 1, 0.9), 38, 4))
+
+	for object in [stick_base, stick_knob]:
+		object.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui.add_child(object)
+		object.hide()
+
+func refresh_ui():
+	Kit.clear(actions)
+	Kit.clear(context)
+
+	var current = state.order[state.turn]
+	var p = state.people[self_id]
+
+	round_label.text = str(state.round)
+	dice_label.text = str(state.dice)
+	message.text = state.message
+	refresh_player_cards()
+
+	if state.phase == "finished":
+		action("home", "В меню", Kit.BLUE, return_menu)
+		return
+
+	if not state.trade.is_empty():
+		var t = state.trade
+		Kit.chip(context, "users", state.people[t.buyer].name, Kit.CREAM)
+		Kit.chip(context, "city", Economy.TITLES[t.lot], Kit.CREAM)
+		Kit.chip(context, "coin", str(t.price), Kit.CREAM, Kit.ORANGE)
+
+		if self_id == t.seller:
+			action("check", "Принять", Kit.GREEN, send.bind("accept"))
+			action("close", "Отказать", Kit.RED, send.bind("cancel"))
+		elif self_id == t.buyer:
+			action("close", "Отменить", Kit.RED, send.bind("cancel"))
+
+	elif state.phase == "auction":
+		var a = state.auction
+		var bidder = a.list[a.index]
+		Kit.chip(context, "hammer", Economy.TITLES[a.lot], Kit.CREAM, Kit.PURPLE)
+		Kit.chip(context, "coin", str(a.price), Kit.CREAM, Kit.ORANGE, 28)
+		Kit.chip(context, "user", state.people[bidder].name, Kit.CREAM)
+
+		if bidder == self_id:
+			var cash = state.people[self_id].cash
+			action("plus", "10", Kit.ORANGE, send.bind("bid10")).disabled = cash < a.price + 10
+			action("plus", "50", Kit.ORANGE, send.bind("bid50")).disabled = cash < a.price + 50
+			action("close", "Пас", Kit.RED, send.bind("pass"))
+
+	elif current == self_id:
+		match state.phase:
+			"jail":
+				Kit.chip(context, "jail", "Вы задержаны: нужно 5 или 6", Kit.CREAM)
+				action("coin", "90", Kit.BLUE, send.bind("jail_pay")).disabled = p.cash < 90
+				action("dice", "Попытка", Kit.ORANGE, send.bind("jail_try"))
+				if p.free_cards > 0:
+					action("card", "Карточка", Kit.GREEN, send.bind("jail_card"))
+
+			"roll":
+				action("dice", "Бросить кубик", Kit.ORANGE, send.bind("roll"), 300)
+
+			"buy":
+				var lot = state.lots[p.pos]
+				Kit.chip(context, "city", Economy.TITLES[p.pos], Kit.CREAM, CityScript.Palette[int(p.pos / 4.0)])
+				Kit.chip(context, "tag", "аренда " + str(int(lot.price * Economy.RENT[0])), Kit.CREAM)
+				action("check", "Купить  " + str(lot.price), Kit.GREEN, send.bind("buy"), 250).disabled = p.cash < lot.price
+				action("hammer", "Аукцион", Kit.ORANGE, send.bind("auction"))
+
+			"end":
+				action("check", "Завершить ход", Kit.GREEN, send.bind("end"), 300)
+
+	if catalog.visible:
+		refresh_catalog()
+
+	if stats.visible:
+		refresh_stats()
+
+func action(glyph, title, color, callback, width = 180):
+	var b = Kit.button(actions, glyph, title, color, callback, width, 100, 27)
+	b.pressed.connect(button_sound)
+	return b
+
+func toggle_catalog():
+	stats.hide()
+	catalog.visible = not catalog.visible
+	reset_fingers()
+	refresh_catalog()
+
+func select_lot(direction):
+	selected = posmod(selected + direction, 32)
+	refresh_catalog()
+
+func refresh_catalog():
+	if state.is_empty():
+		return
+
+	var i = selected
+	var special = i % 4 == 0
+	var color = Kit.ORANGE if special else CityScript.Palette[int(i / 4.0)].darkened(0.12)
+	catalog_window.head.bg_color = color
+	catalog_window.title.text = Economy.TITLES[i]
+	catalog_window.icon.texture = Kit.icon(special_icon(i) if special else "city")
+	Kit.clear(details)
+
+	if special:
+		var big = Kit.picture(details, special_icon(i), 120, color)
+		big.custom_minimum_size.y = 140
+		var about = Kit.label(details, special_description(i), 28, Kit.INK, true)
+		about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		about.custom_minimum_size = Vector2(720, 90)
+		return
+
+	var lot = state.lots[i]
+	var owner = "Свободно"
+	if lot.owner != 0:
+		owner = state.people[lot.owner].name
+
+	var rent_amount = int(lot.price * Economy.RENT[lot.level])
+	var complete = lot.owner != 0
+	var group = int(i / 4.0) * 4
+
+	for n in range(group + 1, group + 4):
+		if state.lots[n].owner != lot.owner or state.lots[n].mortgage:
+			complete = false
+
+	if lot.mortgage:
+		rent_amount = 0
+	elif complete:
+		rent_amount = int(rent_amount * 1.35)
+
+	var facts = Kit.hbox(details, 12)
+	Kit.stat(facts, "tag", str(lot.price), "цена", Kit.BLUE)
+	Kit.stat(facts, "coin", str(rent_amount), "аренда +35%" if complete and not lot.mortgage else "аренда", Kit.ORANGE)
+	Kit.stat(facts, "lock" if lot.mortgage else "user", "залог" if lot.mortgage else owner, "владелец" if lot.owner != 0 else "статус", Kit.PURPLE, 230)
+
+	var level_row = Kit.hbox(details, 8)
+	level_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for n in range(5):
+		Kit.picture(level_row, "star" if n < lot.level else "starline", 46, Kit.GOLD if n < lot.level else Kit.GREY)
+	var stage = Kit.label(level_row, "  " + Economy.STAGES[lot.level], 22)
+	stage.custom_minimum_size.y = 50
+
+	var mine = lot.owner == self_id and state.phase != "finished"
+	var owing = not state.debt.is_empty() and state.debt.player == self_id
+	var turn = state.order[state.turn] == self_id
+	var free = state.trade.is_empty() and state.deal.is_empty() and state.phase in ["roll", "buy", "end"]
+	var can = mine and (owing or (turn and free))
+	var cash = state.people[self_id].cash
+	var upgrade = int(lot.price * (0.50 + 0.16 * lot.level))
+	var refund = 0
+	if lot.level > 0:
+		refund = int(int(lot.price * (0.50 + 0.16 * (lot.level - 1))) * 0.6)
+
+	var work = Kit.hbox(details, 12)
+	var options = [
+		["build", "Строить  " + (str(upgrade) if lot.level < 5 else "—"), Kit.GREEN, "build",
+			can and not owing and lot.level < 5 and not lot.mortgage and cash >= upgrade],
+		["sell", "Продать  +" + str(refund), Kit.ORANGE, "sell_level", can and lot.level > 0],
+		["lock", "Залог  +" + str(int(lot.price * 0.5)), Kit.RED, "mortgage",
+			can and lot.level == 0 and not lot.mortgage],
+		["unlock", "Выкуп  " + str(int(lot.price * 0.6)), Kit.BLUE, "redeem",
+			can and not owing and lot.mortgage and cash >= int(lot.price * 0.6)]
+	]
+	for o in options:
+		var b = Kit.tile(work, o[0], o[1], o[2], property.bind(o[3]), 0, 106, 18)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = not o[4]
+
+	if lot.owner != 0 and lot.owner != self_id:
+		var buy_row = Kit.hbox(details, 10)
+		Kit.tile(buy_row, "minus", "", Kit.SAND, change_offer.bind(-50), 76, 68)
+		var value = Kit.chip(buy_row, "coin", str(offer_price), Kit.WHITE, Kit.ORANGE, 28)
+		value.custom_minimum_size.x = 90
+		Kit.tile(buy_row, "plus", "", Kit.SAND, change_offer.bind(50), 76, 68)
+		var ask = Kit.button(buy_row, "deal", "Предложить выкуп", Kit.PURPLE, offer, 0, 68)
+		ask.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ask.disabled = not (turn and free) or offer_price > cash
+
+func change_offer(step):
+	offer_price = clampi(offer_price + step, 50, 100000)
+	refresh_catalog()
+
+func property(cmd):
+	send(cmd, {"lot": selected})
+	refresh_catalog()
+
+func offer():
+	catalog.hide()
+	send("offer", {"lot": selected, "price": offer_price})
+
+func toggle_stats():
+	catalog.hide()
+	stats.visible = not stats.visible
+	reset_fingers()
+	refresh_stats()
+
+func refresh_stats():
+	if state.is_empty():
+		return
+
+	Kit.clear(stats_box)
+
+	for id in state.order:
+		var p = state.people[id]
+		var properties = 0
+
+		for l in state.lots:
+			if l.owner == id:
+				properties += 1
+
+		var line = Kit.card(stats_box, Kit.WHITE if p.alive else Color("#d8d3de"), 16, 6)
+		var r = Kit.hbox(line, 12)
+		badge(r, id, 44)
+		var name_label = Kit.label(r, p.name if p.alive else p.name + " (банкрот)", 22)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.clip_text = true
+		for entry in [["coin", str(p.cash), Kit.ORANGE], ["home", str(properties), Kit.BLUE], ["trophy", str(release_ui.calculate_wealth(id)), Kit.PURPLE]]:
+			Kit.picture(r, entry[0], 30, entry[2])
+			Kit.label(r, entry[1], 22).custom_minimum_size.x = 76
+
+	var totals = Kit.hbox(stats_box, 12)
+	Kit.chip(totals, "gift", "Фонд  " + str(state.get("city_fund", 0)), Kit.WHITE, Kit.GREEN)
+	Kit.chip(totals, "card", "Карточки  " + str(state.people[self_id].get("free_cards", 0)), Kit.WHITE, Kit.BLUE)
+
+	var start = maxi(0, state.history.size() - 3)
+
+	for i in range(state.history.size() - 1, start - 1, -1):
+		var l = Kit.label(stats_box, "• " + state.history[i], 18, Color("#6a5f7c"))
+		l.clip_text = true
+
+func badge(parent, id, size = 52):
+	var index = state.order.find(id)
+	var p = state.people[id]
+	var circle = Kit.card(parent, CityScript.Players[index % 4] if p.alive else Kit.GREY, int(size / 2.0), 7)
+	circle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	Kit.picture(circle, Kit.TOKENS[p.piece % 4], size - 14, Kit.WHITE)
+
+func make_player_cards():
+	player_cards = Kit.hbox(hud, 10)
+	Kit.pin(player_cards, 0.0, 0.0)
+
+func refresh_player_cards():
+	if player_cards == null or state.is_empty():
+		return
+
+	Kit.clear(player_cards)
+	var current = state.order[state.turn]
+
+	for id in state.order:
+		var p = state.people[id]
+		var active = current == id
+		var index = state.order.find(id)
+
+		var cardbox = Kit.card(player_cards, Color("#ffe27a") if active else Kit.CREAM, 20, 8, 5 if active else 3)
+		cardbox.custom_minimum_size = Vector2(250, 86)
+		var r = Kit.hbox(cardbox, 8)
+		badge(r, id)
+		var v = Kit.vbox(r, 0)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var title = Kit.label(v, p.name, 17, CityScript.Players[index % 4].darkened(0.45))
+		title.clip_text = true
+		title.custom_minimum_size.x = 174
+		var money = Kit.hbox(v, 6)
+		if not p.alive:
+			Kit.label(money, "Банкрот", 22, Kit.RED)
+		else:
+			Kit.picture(money, "coin", 24, Kit.ORANGE)
+			Kit.label(money, str(p.cash), 26)
+			if p.get("jail", 0) > 0:
+				Kit.picture(money, "jail", 24, Kit.INK)
+
+func make_event_panel():
+	event_panel = Kit.card(root_ui, Kit.CREAM, 24, 14, 4)
+	event_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Kit.pin(event_panel, 0.5, 0.0, 0, 164)
+
+	var r = Kit.hbox(event_panel, 16)
+	event_icon = Kit.picture(r, "gift", 72, Kit.PURPLE)
+	var v = Kit.vbox(r, 2)
+	event_title = Kit.label(v, "", 28)
+	event_text = Kit.label(v, "", 20)
+	event_text.custom_minimum_size.x = 420
+	event_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	event_panel.hide()
+
+func show_event(title, description):
+	event_title.text = title
+	event_text.text = description
+	var index = Economy.TITLES.find(title)
+	event_icon.texture = Kit.icon(special_icon(index) if index >= 0 else "bell")
+	event_timer = 3.8
+
+	Kit.pin(event_panel, 0.5, 0.0, 0, 164)
+	event_panel.show()
+	event_panel.modulate.a = 0.0
+
+	var tween = create_tween()
+	tween.tween_property(event_panel, "modulate:a", 1.0, 0.20)
+
+func update_layout():
+	if menu == null:
+		return
+
+	Kit.fit_screen(root_ui)
+
+func special_icon(i):
+	match i:
+		0: return "flag"
+		4, 28: return "gift"
+		8: return "jail"
+		12: return "coin"
+		16: return "tree"
+		20: return "music"
+		24: return "lock"
+		_: return "city"
+
+func special_description(i):
+	match i:
+		0:
+			return "Круг: +280\nТочно на клетку: ещё +120"
+		4:
+			return "Карточка городского события"
+		8:
+			return "Просто в гостях — без задержания"
+		12:
+			return "Взнос в городской фонд: до 110"
+		16:
+			return "Заберите весь городской фонд"
+		20:
+			return "Праздничные выплаты или карточка"
+		24:
+			return "Фишка отправляется в тюрьму"
+		28:
+			return "Случайное приключение"
+		_:
+			return ""
+
+func make_emotions_panel():
+	var w = Kit.window(root_ui, "smile", "Эмоции", Kit.ORANGE, 640, func(): emotions_panel.hide())
+	emotions_panel = w.root
+	var r = Kit.hbox(w.body, 12)
+	for entry in [["wave", "Привет", "wave"], ["music", "Танец", "dance"], ["heart", "Радость", "happy"], ["spin", "Вертушка", "spin"], ["bounce", "Прыжки", "bounce"]]:
+		var b = Kit.tile(r, entry[0], entry[1], Kit.BLUE, use_emotion.bind(entry[2]), 0, 116, 18)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func toggle_emotions():
+	catalog.hide()
+	stats.hide()
+	reset_fingers()
+
+	emotions_panel.visible = not emotions_panel.visible
+
+func slider_row(parent, glyph, title, low, high, step, value):
+	var r = Kit.hbox(parent, 14)
+	Kit.picture(r, glyph, 40, Kit.PURPLE)
+	Kit.label(r, title, 22).custom_minimum_size.x = 220
+	var s = HSlider.new()
+	s.min_value = low
+	s.max_value = high
+	s.step = step
+	s.value = value
+	s.custom_minimum_size = Vector2(380, 60)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(s)
+	return s
+
+func switch_tile(parent, glyph, title, on):
+	var b = Kit.tile(parent, glyph, title, Kit.SAND, Callable(), 0, 108, 19)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.toggle_mode = true
+	b.toggled.connect(func(value):
+		Kit.paint(b, Kit.GREEN if value else Kit.SAND, 20, 7))
+	b.button_pressed = on
+	return b
+
+func make_party_interface():
+	var w = Kit.window(root_ui, "gear", "Настройки", Kit.PURPLE, 760, apply_settings)
+	settings_panel = w.root
+
+	volume_slider = slider_row(w.body, "sound", "Громкость", 0.0, 1.0, 0.01, party.volume)
+	sensitivity_slider = slider_row(w.body, "camera", "Поворот камеры", 0.3, 2.5, 0.05, party.sensitivity)
+	distance_slider = slider_row(w.body, "zoom", "Дальность камеры", 3.5, 12.0, 0.1, party.camera_distance)
+
+	var r = Kit.hbox(w.body, 12)
+	sound_checkbox = switch_tile(r, "sound", "Звук", party.sound_enabled)
+	vibration_checkbox = switch_tile(r, "vibrate", "Вибрация", party.vibration)
+	fps_checkbox = switch_tile(r, "chart", "FPS", party.show_fps)
+
+	Kit.button(w.body, "check", "Готово", Kit.GREEN, apply_settings)
+
+func toggle_settings():
+	if settings_panel.visible:
+		apply_settings()
+		return
+
+	catalog.hide()
+	stats.hide()
+	emotions_panel.hide()
+
+	reset_fingers()
+	touch_starts.clear()
+
+	settings_panel.show()
+
+# Кнопка «Назад» на Android закрывает окно, а не всю игру.
+func go_back():
+	if not playing:
+		get_tree().quit()
+		return
+
+	if settings_panel.visible:
+		apply_settings()
+	elif catalog.visible:
+		catalog.hide()
+	elif stats.visible:
+		stats.hide()
+	elif emotions_panel.visible:
+		emotions_panel.hide()
+	elif release_ui.deal_panel.visible:
+		release_ui.close_deals()
+	elif release_ui.modal():
+		pass
+	else:
+		toggle_stats()
+
+# 3D рисуется не выше 720p в обычном режиме — интерфейс остаётся чётким.
+func apply_quality(low):
+	var height = maxf(1.0, float(DisplayServer.window_get_size().y))
+	var view = get_viewport()
+	view.scaling_3d_scale = clampf((680.0 if low else 1080.0) / height, 0.5, 1.0)
+	view.msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X

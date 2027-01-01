@@ -6,7 +6,7 @@ config/name="Город Миллионеров 3D"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 run/main_scene="res://Main.tscn"
 config/icon="res://icon.svg"
-config/version="1.1.0"
+config/version="1.2.0"
 
 [gui]
 

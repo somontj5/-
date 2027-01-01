@@ -2,6 +2,7 @@ extends Node3D
 
 const Toon = preload("res://Toon.gd")
 const Rig = preload("res://Rig.gd")
+const Bake = preload("res://Bake.gd")
 const GameFont = preload("res://fonts/RussoOne-Regular.ttf")
 
 const Palette = [
@@ -162,9 +163,8 @@ func generate():
 	sun.rotation_degrees = Vector3(-52, -32, 0)
 	sun.light_color = Color("#fff4dc")
 	sun.light_energy = 0.82
-	sun.shadow_enabled = not low
-	sun.directional_shadow_max_distance = 70.0
-	sun.shadow_blur = 1.2
+	# Динамические тени в Compatibility пересвечивают картинку и стоят FPS.
+	sun.shadow_enabled = false
 	add_child(sun)
 
 	var world = WorldEnvironment.new()
@@ -193,6 +193,12 @@ func generate():
 	make_special_tiles()
 	make_road_markings()
 	make_lot_labels()
+
+	# Всё неподвижное — одним набором мешей. Здания, машины, облака и кубик отдельно.
+	Bake.merge(self, lots.values() + cars + clouds + [die])
+	for cloud in clouds:
+		Bake.merge(cloud)
+	Bake.merge(die)
 	world_ready = true
 
 func build(i, level, owner, mortgage):
@@ -224,6 +230,8 @@ func build(i, level, owner, mortgage):
 
 	if owner >= 0:
 		make_owner_flag(b, owner, height)
+
+	Bake.merge(b)
 
 	if levels.has(i) and level > levels[i]:
 		b.scale = Vector3(1.15, 0.15, 1.15)
@@ -525,7 +533,7 @@ func update_lot_label(i, owner_name, rent_amount, mortgage):
 
 	if owner_name.is_empty():
 		var price = 100 + int(i / 4.0) * 55 + (i % 4) * 15
-		lot_labels[i].text = title + "\nЦена: " + str(price)
+		lot_labels[i].text = title + "\n" + str(price)
 
 	elif mortgage:
 		lot_labels[i].text = title + "\nВ залоге"
